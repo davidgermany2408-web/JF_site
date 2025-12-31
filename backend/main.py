@@ -532,17 +532,45 @@ async def admin_panel(request: Request):
             },
         }
         
-        # Добавляем статус для проектов (для отображения в шаблоне)
+        # Преобразуем проекты в словари и добавляем статус (для отображения в шаблоне)
+        projects_dict_list = []
         for project in projects_list:
-            if not hasattr(project, 'status'):
-                status = getattr(project, 'moderation_status', 'pending')
-                if getattr(project, 'is_published', False):
-                    if project.current >= project.goal:
-                        project.status = 'completed'
-                    else:
-                        project.status = 'active'
+            project_dict = project.dict()
+            # Вычисляем статус
+            moderation_status = getattr(project, 'moderation_status', 'pending')
+            is_published = getattr(project, 'is_published', False)
+            if is_published:
+                if project.current >= project.goal:
+                    project_dict['status'] = 'completed'
                 else:
-                    project.status = status
+                    project_dict['status'] = 'active'
+            else:
+                project_dict['status'] = moderation_status
+            # Убеждаемся, что все поля модерации присутствуют
+            if 'is_published' not in project_dict:
+                project_dict['is_published'] = False
+            if 'moderation_status' not in project_dict:
+                project_dict['moderation_status'] = 'pending'
+            # Преобразуем datetime в строки для шаблона
+            if isinstance(project_dict.get('created_at'), datetime):
+                project_dict['created_at'] = project_dict['created_at'].isoformat()
+            projects_dict_list.append(project_dict)
+        
+        # Преобразуем пользователей в словари
+        users_dict_list = []
+        for user in users_list:
+            user_dict = user.dict()
+            if isinstance(user_dict.get('created_at'), datetime):
+                user_dict['created_at'] = user_dict['created_at'].isoformat()
+            users_dict_list.append(user_dict)
+        
+        # Преобразуем комментарии в словари
+        recent_comments_dict = []
+        for comment in recent_comments[:20]:
+            comment_dict = comment.dict()
+            if isinstance(comment_dict.get('created_at'), datetime):
+                comment_dict['created_at'] = comment_dict['created_at'].isoformat()
+            recent_comments_dict.append(comment_dict)
         
         # Загружаем и рендерим шаблон
         base_dir = Path(__file__).parent
@@ -555,15 +583,15 @@ async def admin_panel(request: Request):
             template = Template(template_content)
             html_content = template.render(
                 stats=stats,
-                projects=projects_list,
-                users=users_list,
-                recent_comments=recent_comments[:20],
+                projects=projects_dict_list,
+                users=users_dict_list,
+                recent_comments=recent_comments_dict,
                 all_donations=all_donations_dict,
             )
             return HTMLResponse(content=html_content)
         else:
             # Если шаблон не найден, возвращаем простую HTML страницу
-            return HTMLResponse(content=_generate_simple_admin_html(stats, projects_list, users_list, recent_comments[:20]))
+            return HTMLResponse(content=_generate_simple_admin_html(stats, projects_dict_list, users_dict_list, recent_comments_dict))
     except Exception as e:
         import traceback
         error_html = f"""
@@ -582,39 +610,63 @@ async def admin_panel(request: Request):
 
 def _generate_simple_admin_html(stats, projects_list, users_list, recent_comments):
     """Генерирует простую HTML страницу админ-панели"""
+    from datetime import datetime as dt
+    
     projects_html = ""
     for p in projects_list[:10]:
-        progress = (p.current / p.goal * 100) if p.goal > 0 else 0
+        goal = p.get('goal', 0) if isinstance(p, dict) else p.goal
+        current = p.get('current', 0) if isinstance(p, dict) else p.current
+        progress = (current / goal * 100) if goal > 0 else 0
+        p_id = p.get('id', '') if isinstance(p, dict) else p.id
+        p_title = p.get('title', '') if isinstance(p, dict) else p.title
         projects_html += f"""
         <tr>
-            <td>{p.id[:8]}...</td>
-            <td>{p.title[:30]}</td>
-            <td>{p.goal} ₽</td>
-            <td>{p.current} ₽</td>
+            <td>{p_id[:8]}...</td>
+            <td>{p_title[:30]}</td>
+            <td>{goal} ₽</td>
+            <td>{current} ₽</td>
             <td>{progress:.1f}%</td>
-            <td><button onclick="deleteProject('{p.id}')">Удалить</button></td>
+            <td><button onclick="deleteProject('{p_id}')">Удалить</button></td>
         </tr>
         """
     
     users_html = ""
     for u in users_list[:10]:
+        u_id = u.get('id', '') if isinstance(u, dict) else u.id
+        u_name = u.get('name', '') if isinstance(u, dict) else u.name
+        u_email = u.get('email', '') if isinstance(u, dict) else u.email
+        u_created = u.get('created_at', '') if isinstance(u, dict) else u.created_at
+        if isinstance(u_created, str):
+            try:
+                u_created = dt.fromisoformat(u_created.replace('Z', '+00:00'))
+            except:
+                u_created = dt.utcnow()
         users_html += f"""
         <tr>
-            <td>{u.id[:8]}...</td>
-            <td>{u.name}</td>
-            <td>{u.email}</td>
-            <td>{u.created_at.strftime('%d.%m.%Y')}</td>
+            <td>{u_id[:8]}...</td>
+            <td>{u_name}</td>
+            <td>{u_email}</td>
+            <td>{u_created.strftime('%d.%m.%Y') if isinstance(u_created, dt) else str(u_created)}</td>
         </tr>
         """
     
     comments_html = ""
     for c in recent_comments[:10]:
+        c_project_id = c.get('project_id', '') if isinstance(c, dict) else c.project_id
+        c_user_name = c.get('user_name', '') if isinstance(c, dict) else c.user_name
+        c_content = c.get('content', '') if isinstance(c, dict) else c.content
+        c_created = c.get('created_at', '') if isinstance(c, dict) else c.created_at
+        if isinstance(c_created, str):
+            try:
+                c_created = dt.fromisoformat(c_created.replace('Z', '+00:00'))
+            except:
+                c_created = dt.utcnow()
         comments_html += f"""
         <tr>
-            <td>{c.project_id[:8]}...</td>
-            <td>{c.user_name}</td>
-            <td>{c.content[:50]}</td>
-            <td>{c.created_at.strftime('%d.%m.%Y %H:%M')}</td>
+            <td>{c_project_id[:8]}...</td>
+            <td>{c_user_name}</td>
+            <td>{c_content[:50]}</td>
+            <td>{c_created.strftime('%d.%m.%Y %H:%M') if isinstance(c_created, dt) else str(c_created)}</td>
         </tr>
         """
     
