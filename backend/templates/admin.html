@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Админ-панель JamikiFund</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f5f7fa;
+            min-height: 100vh;
+        }
+        
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 250px;
+            height: 100vh;
+            background: linear-gradient(180deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        
+        .sidebar h1 {
+            font-size: 24px;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+        }
+        
+        .nav-item {
+            padding: 12px 15px;
+            margin-bottom: 5px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .nav-item:hover {
+            background: rgba(255,255,255,0.1);
+        }
+        
+        .nav-item.active {
+            background: rgba(255,255,255,0.2);
+        }
+        
+        .main-content {
+            margin-left: 250px;
+            padding: 30px;
+        }
+        
+        .header {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        
+        .header h2 {
+            color: #333;
+            font-size: 28px;
+            margin-bottom: 5px;
+        }
+        
+        .header p {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            transition: transform 0.3s;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-3px);
+        }
+        
+        .stat-card h3 {
+            color: #666;
+            font-size: 12px;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            letter-spacing: 0.5px;
+        }
+        
+        .stat-card .value {
+            color: #333;
+            font-size: 32px;
+            font-weight: bold;
+        }
+        
+        .section {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        
+        .section-header h3 {
+            color: #333;
+            font-size: 20px;
+        }
+        
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .table th {
+            background: #f8f9fa;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+            color: #333;
+            border-bottom: 2px solid #e0e0e0;
+            font-size: 14px;
+        }
+        
+        .table td {
+            padding: 12px;
+            border-bottom: 1px solid #f0f0f0;
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .table tr:hover {
+            background: #f8f9fa;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        .badge-pending {
+            background: #ff9800;
+            color: white;
+        }
+        
+        .badge-approved {
+            background: #4caf50;
+            color: white;
+        }
+        
+        .badge-rejected {
+            background: #f44336;
+            color: white;
+        }
+        
+        .badge-completed {
+            background: #2196f3;
+            color: white;
+        }
+        
+        .btn {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.3s;
+            margin: 0 3px;
+        }
+        
+        .btn-success {
+            background: #4caf50;
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background: #45a049;
+        }
+        
+        .btn-danger {
+            background: #f44336;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #d32f2f;
+        }
+        
+        .btn-primary {
+            background: #2196f3;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #1976d2;
+        }
+        
+        .btn-warning {
+            background: #ff9800;
+            color: white;
+        }
+        
+        .btn-warning:hover {
+            background: #f57c00;
+        }
+        
+        .tab-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        
+        .tab {
+            padding: 12px 20px;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s;
+            color: #666;
+            font-weight: 500;
+        }
+        
+        .tab:hover {
+            color: #333;
+        }
+        
+        .tab.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+        }
+        
+        .content-section {
+            display: none;
+        }
+        
+        .content-section.active {
+            display: block;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: #f0f0f0;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4caf50, #8bc34a);
+            transition: width 0.3s;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+        }
+        
+        .modal.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal-content {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            max-width: 500px;
+            width: 90%;
+        }
+        
+        .modal-content h3 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        
+        .form-group textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+        
+        .modal-footer {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <h1>🚀 JamikiFund</h1>
+        <div class="nav-item active" onclick="showTab('dashboard')">
+            📊 Панель управления
+        </div>
+        <div class="nav-item" onclick="showTab('projects')">
+            📋 Проекты
+        </div>
+        <div class="nav-item" onclick="showTab('moderation')">
+            🔍 Модерация
+        </div>
+        <div class="nav-item" onclick="showTab('comments')">
+            💬 Комментарии
+        </div>
+        <div class="nav-item" onclick="showTab('finance')">
+            💰 Финансы
+        </div>
+        <div class="nav-item" onclick="showTab('users')">
+            👥 Пользователи
+        </div>
+    </div>
+    
+    <div class="main-content">
+        <div class="header">
+            <h2>Административная панель</h2>
+            <p>Управление платформой JamikiFund</p>
+        </div>
+        
+        <!-- Dashboard -->
+        <div id="dashboard" class="content-section active">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3>Всего проектов</h3>
+                    <div class="value">{{ stats.projects.total }}</div>
+                </div>
+                <div class="stat-card">
+                    <h3>На модерации</h3>
+                    <div class="value">{{ stats.projects.pending }}</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Одобрено</h3>
+                    <div class="value">{{ stats.projects.approved }}</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Отклонено</h3>
+                    <div class="value">{{ stats.projects.rejected }}</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Пользователи</h3>
+                    <div class="value">{{ stats.users.total }}</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Комментарии</h3>
+                    <div class="value">{{ stats.comments.active }}/{{ stats.comments.total }}</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Собрано всего</h3>
+                    <div class="value">{{ stats.donations.total_amount }} ₽</div>
+                </div>
+                <div class="stat-card">
+                    <h3>За 7 дней</h3>
+                    <div class="value">{{ stats.donations.recent_amount }} ₽</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Projects -->
+        <div id="projects" class="content-section">
+            <div class="section">
+                <div class="section-header">
+                    <h3>Все проекты</h3>
+                </div>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Название</th>
+                            <th>Создатель</th>
+                            <th>Цель</th>
+                            <th>Собрано</th>
+                            <th>Статус</th>
+                            <th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for project in projects %}
+                        <tr>
+                            <td>{{ project.id[:8] }}...</td>
+                            <td>{{ project.title[:40] }}</td>
+                            <td>{{ project.creator_name or 'Неизвестно' }}</td>
+                            <td>{{ project.goal }} ₽</td>
+                            <td>
+                                {{ project.current }} ₽
+                                <div class="progress-bar">
+                                    {% set progress = (project.current / project.goal * 100) if project.goal > 0 else 0 %}
+                                    <div class="progress-fill" style="width: {{ progress }}%"></div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge badge-{{ project.status }}">
+                                    {{ project.status }}
+                                </span>
+                            </td>
+                            <td>
+                                <button class="btn btn-primary" onclick="editProject('{{ project.id }}')">Редактировать</button>
+                                <button class="btn btn-danger" onclick="deleteProject('{{ project.id }}')">Удалить</button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Moderation -->
+        <div id="moderation" class="content-section">
+            <div class="section">
+                <div class="section-header">
+                    <h3>Проекты на модерации</h3>
+                </div>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Название</th>
+                            <th>Создатель</th>
+                            <th>Категория</th>
+                            <th>Цель</th>
+                            <th>Дата создания</th>
+                            <th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for project in projects %}
+                        {% if project.status == 'pending' %}
+                        <tr>
+                            <td>{{ project.title }}</td>
+                            <td>{{ project.creator_name or 'Неизвестно' }}</td>
+                            <td>{{ project.category }}</td>
+                            <td>{{ project.goal }} ₽</td>
+                            <td>{{ project.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+                            <td>
+                                <button class="btn btn-success" onclick="approveProject('{{ project.id }}')">✓ Одобрить</button>
+                                <button class="btn btn-danger" onclick="rejectProject('{{ project.id }}')">✗ Отклонить</button>
+                                <button class="btn btn-primary" onclick="viewProject('{{ project.id }}')">👁 Просмотр</button>
+                            </td>
+                        </tr>
+                        {% endif %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Comments -->
+        <div id="comments" class="content-section">
+            <div class="section">
+                <div class="section-header">
+                    <h3>Управление комментариями</h3>
+                </div>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Проект</th>
+                            <th>Пользователь</th>
+                            <th>Комментарий</th>
+                            <th>Дата</th>
+                            <th>Статус</th>
+                            <th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for comment in recent_comments %}
+                        <tr>
+                            <td>{{ comment.project_id[:8] }}...</td>
+                            <td>{{ comment.user_name }}</td>
+                            <td>{{ comment.content[:60] }}{% if comment.content|length > 60 %}...{% endif %}</td>
+                            <td>{{ comment.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+                            <td>
+                                {% if comment.is_deleted %}
+                                <span class="badge badge-rejected">Удален</span>
+                                {% else %}
+                                <span class="badge badge-approved">Активен</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if not comment.is_deleted %}
+                                <button class="btn btn-danger" onclick="deleteComment('{{ comment.project_id }}', '{{ comment.id }}')">Удалить</button>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Finance -->
+        <div id="finance" class="content-section">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3>Всего донатов</h3>
+                    <div class="value">{{ stats.donations.total }}</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Общая сумма</h3>
+                    <div class="value">{{ stats.donations.total_amount }} ₽</div>
+                </div>
+                <div class="stat-card">
+                    <h3>За 7 дней</h3>
+                    <div class="value">{{ stats.donations.recent_7days }}</div>
+                </div>
+                <div class="stat-card">
+                    <h3>Сумма за 7 дней</h3>
+                    <div class="value">{{ stats.donations.recent_amount }} ₽</div>
+                </div>
+            </div>
+            
+            <div class="section">
+                <div class="section-header">
+                    <h3>Последние транзакции</h3>
+                </div>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Проект</th>
+                            <th>Пользователь</th>
+                            <th>Сумма</th>
+                            <th>Дата</th>
+                            <th>Статус</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for project_id, donations in all_donations.items() %}
+                        {% for donation in donations[:20] %}
+                        <tr>
+                            <td>{{ donation.id[:8] }}...</td>
+                            <td>{{ project_id[:8] }}...</td>
+                            <td>{{ donation.user_name or donation.user_id }}</td>
+                            <td>{{ donation.amount }} ₽</td>
+                            <td>{{ donation.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+                            <td>
+                                <span class="badge badge-completed">{{ donation.status }}</span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Users -->
+        <div id="users" class="content-section">
+            <div class="section">
+                <div class="section-header">
+                    <h3>Управление пользователями</h3>
+                </div>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Имя</th>
+                            <th>Email</th>
+                            <th>Дата регистрации</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for user in users %}
+                        <tr>
+                            <td>{{ user.id[:8] }}...</td>
+                            <td>{{ user.name }}</td>
+                            <td>{{ user.email }}</td>
+                            <td>{{ user.created_at.strftime('%d.%m.%Y') }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal для редактирования проекта -->
+    <div id="editModal" class="modal">
+        <div class="modal-content">
+            <h3>Редактировать проект</h3>
+            <div class="form-group">
+                <label>Название</label>
+                <input type="text" id="editTitle" />
+            </div>
+            <div class="form-group">
+                <label>Описание</label>
+                <textarea id="editDescription"></textarea>
+            </div>
+            <div class="form-group">
+                <label>Цель (₽)</label>
+                <input type="number" id="editGoal" />
+            </div>
+            <div class="form-group">
+                <label>Статус</label>
+                <select id="editStatus">
+                    <option value="pending">На модерации</option>
+                    <option value="approved">Одобрено</option>
+                    <option value="rejected">Отклонено</option>
+                    <option value="active">Активно</option>
+                    <option value="completed">Завершено</option>
+                </select>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="saveProject()">Сохранить</button>
+                <button class="btn btn-danger" onclick="closeModal()">Отмена</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal для отклонения проекта -->
+    <div id="rejectModal" class="modal">
+        <div class="modal-content">
+            <h3>Отклонить проект</h3>
+            <div class="form-group">
+                <label>Причина отклонения</label>
+                <textarea id="rejectReason" placeholder="Укажите причину..."></textarea>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-danger" onclick="confirmReject()">Отклонить</button>
+                <button class="btn btn-primary" onclick="closeRejectModal()">Отмена</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let currentProjectId = null;
+        let currentRejectId = null;
+        
+        function showTab(tabName) {
+            // Убираем active у всех табов и секций
+            document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+            document.querySelectorAll('.content-section').forEach(section => section.classList.remove('active'));
+            
+            // Добавляем active к выбранным
+            event.target.classList.add('active');
+            document.getElementById(tabName).classList.add('active');
+        }
+        
+        function deleteProject(projectId) {
+            if (confirm('Вы уверены, что хотите удалить этот проект?')) {
+                fetch(`/api/v1/admin/projects/${projectId}`, {
+                    method: 'DELETE'
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        location.reload();
+                    } else {
+                        alert('Ошибка при удалении проекта');
+                    }
+                })
+                .catch(error => alert('Ошибка: ' + error));
+            }
+        }
+        
+        function approveProject(projectId) {
+            if (confirm('Одобрить этот проект?')) {
+                fetch(`/api/v1/admin/projects/${projectId}/approve`, {
+                    method: 'POST'
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        location.reload();
+                    } else {
+                        alert('Ошибка при одобрении проекта');
+                    }
+                })
+                .catch(error => alert('Ошибка: ' + error));
+            }
+        }
+        
+        function rejectProject(projectId) {
+            currentRejectId = projectId;
+            document.getElementById('rejectModal').classList.add('active');
+        }
+        
+        function confirmReject() {
+            const reason = document.getElementById('rejectReason').value;
+            if (!currentRejectId) return;
+            
+            fetch(`/api/v1/admin/projects/${currentRejectId}/reject?reason=${encodeURIComponent(reason)}`, {
+                method: 'POST'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert('Ошибка при отклонении проекта');
+                }
+            })
+            .catch(error => alert('Ошибка: ' + error));
+        }
+        
+        function closeRejectModal() {
+            document.getElementById('rejectModal').classList.remove('active');
+            currentRejectId = null;
+        }
+        
+        function editProject(projectId) {
+            currentProjectId = projectId;
+            // Здесь должна быть загрузка данных проекта
+            document.getElementById('editModal').classList.add('active');
+        }
+        
+        function saveProject() {
+            if (!currentProjectId) return;
+            
+            const updates = {
+                title: document.getElementById('editTitle').value,
+                description: document.getElementById('editDescription').value,
+                goal: parseFloat(document.getElementById('editGoal').value),
+                status: document.getElementById('editStatus').value,
+            };
+            
+            fetch(`/api/v1/admin/projects/${currentProjectId}`, {
+                method: 'PATCH',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(updates)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert('Ошибка при обновлении проекта');
+                }
+            })
+            .catch(error => alert('Ошибка: ' + error));
+        }
+        
+        function closeModal() {
+            document.getElementById('editModal').classList.remove('active');
+            currentProjectId = null;
+        }
+        
+        function deleteComment(projectId, commentId) {
+            if (confirm('Удалить этот комментарий?')) {
+                fetch(`/api/v1/admin/comments/${commentId}?project_id=${projectId}`, {
+                    method: 'DELETE'
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        location.reload();
+                    } else {
+                        alert('Ошибка при удалении комментария');
+                    }
+                })
+                .catch(error => alert('Ошибка: ' + error));
+            }
+        }
+        
+        function viewProject(projectId) {
+            // Открыть детали проекта в новом окне
+            window.open(`/api/v1/projects/${projectId}`, '_blank');
+        }
+        
+        // Автообновление каждые 30 секунд
+        setInterval(() => {
+            location.reload();
+        }, 30000);
+    </script>
+</body>
+</html>
+

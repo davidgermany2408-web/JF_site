@@ -1,0 +1,114 @@
+name: jamikifund
+description: Мобильное приложение для краудфандинга с лентой видео в стиле TikTok
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.6
+  
+  # Управление состоянием
+  provider: ^6.1.1
+  
+  # Локальное хранилище
+  shared_preferences: ^2.2.2
+  path_provider: ^2.1.1
+  
+  # Видео плеер
+  video_player: ^2.8.2
+  chewie: ^1.7.4
+  
+  # UI компоненты
+  cached_network_image: ^3.3.1
+  image_picker: ^1.0.7
+  
+  # Утилиты
+  intl: ^0.19.0
+  url_launcher: ^6.3.1
+  share_plus: ^7.2.1
+  
+  # Графики для админ-панели
+  fl_chart: ^0.69.0
+  flutter_localizations:
+    sdk: flutter
+  
+  # Биометрия
+  local_auth: ^2.3.0
+  
+  # Двухфакторная аутентификация
+  qr_flutter: ^4.1.0
+  
+  # Чат
+  socket_io_client: ^2.0.3+1
+  
+  # Валидация видео
+  video_thumbnail: ^0.5.3
+  file_picker: ^6.1.1
+  
+  # Платежи (симуляция)
+  # В реальном приложении используйте: stripe_payment, in_app_purchase и т.д.
+  
+  # Уведомления
+  flutter_local_notifications: ^17.2.3
+  
+  # HTTP клиент для API
+  dio: ^5.9.0
+  http: ^1.6.0
+  
+  # WebSocket для real-time синхронизации
+  web_socket_channel: ^3.0.3
+  
+  # Push уведомления
+  firebase_core: ^2.24.2
+  firebase_messaging: ^14.7.9
+  
+  # Проверка подключения
+  connectivity_plus: ^5.0.2
+  
+  # Локальное кэширование (для offline режима)
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+  
+  # Переменные окружения
+  flutter_dotenv: ^5.1.0
+  
+  # Красивые шрифты
+  google_fonts: ^6.1.0
+  
+  # Поиск и фильтрация
+  # Встроенные возможности Flutter
+  
+  # Социальные сети (симуляция)
+  # В реальном приложении используйте: google_sign_in, sign_in_with_apple, flutter_facebook_auth
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.1
+  flutter_launcher_icons: ^0.13.1
+
+dependency_overrides:
+  # Фиксируем старую версию package_info_plus для совместимости с Gradle
+  package_info_plus: 7.0.0
+  # Временный даунгрейд wakelock_plus: 1.4.0 ломает Gradle из-за flutter extension
+  wakelock_plus: 1.3.0
+
+flutter:
+  uses-material-design: true
+  generate: true
+  
+  assets:
+    - assets/images/
+    - .env
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/images/icon jf.jpg"
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/images/icon jf.jpg"
+  remove_alpha_ios: true
