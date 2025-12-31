@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from typing import List, Dict, Optional
 import uuid
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, UploadFile, File, Request
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, UploadFile, File, Request, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse
@@ -31,6 +31,8 @@ class Project(BaseModel):
     likes_count: int = 0
     comments_count: int = 0
     supporters_count: int = 0
+    is_published: bool = False  # Проект опубликован (прошел модерацию)
+    moderation_status: str = "pending"  # pending, approved, rejected
 
 
 class Comment(BaseModel):
@@ -223,6 +225,8 @@ async def create_project(payload: ProjectCreate):
         likes_count=0,
         comments_count=0,
         supporters_count=0,
+        is_published=False,  # По умолчанию не опубликован
+        moderation_status="pending",  # На модерации
     )
     projects[new_id] = project
     comments_by_project[new_id] = []
@@ -454,36 +458,81 @@ async def websocket_updates(websocket: WebSocket):
 async def admin_panel(request: Request):
     """Админ-панель для мониторинга бекенда"""
     try:
-        # Собираем статистику
+        # Собираем статистику по проектам
         total_projects = len(projects)
-        active_projects = sum(1 for p in projects.values() if p.current < p.goal)
+        pending_projects = sum(1 for p in projects.values() if getattr(p, 'moderation_status', 'pending') == 'pending')
+        approved_projects = sum(1 for p in projects.values() if getattr(p, 'moderation_status', 'approved') == 'approved')
+        rejected_projects = sum(1 for p in projects.values() if getattr(p, 'moderation_status', 'rejected') == 'rejected')
+        active_projects = sum(1 for p in projects.values() if p.current < p.goal and getattr(p, 'is_published', False))
+        
+        # Статистика по пользователям
         total_users = len(users)
-        total_comments = sum(len(comments) for comments in comments_by_project.values())
-        total_donations = sum(len(donations) for donations in donations_by_project.values())
-        total_amount = sum(
-            sum(d.amount for d in donations)
-            for donations in donations_by_project.values()
-        )
+        
+        # Статистика по комментариям
+        all_comments = []
+        for comments_list in comments_by_project.values():
+            all_comments.extend(comments_list)
+        total_comments = len(all_comments)
+        active_comments = total_comments  # Все комментарии активны по умолчанию
+        
+        # Статистика по донатам
+        all_donations = []
+        for donations_list in donations_by_project.values():
+            all_donations.extend(donations_list)
+        total_donations_count = len(all_donations)
+        total_amount = sum(d.amount for d in all_donations)
+        
+        # Донаты за последние 7 дней
+        seven_days_ago = datetime.utcnow() - timedelta(days=7)
+        recent_donations = [d for d in all_donations if d.created_at >= seven_days_ago]
+        recent_amount = sum(d.amount for d in recent_donations)
         
         # Получаем последние комментарии
-        recent_comments = []
-        for project_id, comments_list in comments_by_project.items():
-            for comment in comments_list:
-                recent_comments.append(comment)
-        recent_comments.sort(key=lambda x: x.created_at, reverse=True)
+        recent_comments = sorted(all_comments, key=lambda x: x.created_at, reverse=True)
         
         # Сортируем проекты по дате создания
         projects_list = sorted(projects.values(), key=lambda x: x.created_at, reverse=True)
         users_list = sorted(users.values(), key=lambda x: x.created_at, reverse=True)
         
+        # Подготовка данных для финансового раздела
+        all_donations_dict = {}
+        for project_id, donations_list in donations_by_project.items():
+            all_donations_dict[project_id] = donations_list
+        
+        # Структура данных для шаблона (соответствует ожиданиям admin.html)
         stats = {
-            "total_projects": total_projects,
-            "active_projects": active_projects,
-            "total_users": total_users,
-            "total_comments": total_comments,
-            "total_donations": total_donations,
-            "total_amount": round(total_amount, 2),
+            "projects": {
+                "total": total_projects,
+                "pending": pending_projects,
+                "approved": approved_projects,
+                "rejected": rejected_projects,
+            },
+            "users": {
+                "total": total_users,
+            },
+            "comments": {
+                "total": total_comments,
+                "active": active_comments,
+            },
+            "donations": {
+                "total": total_donations_count,
+                "total_amount": round(total_amount, 2),
+                "recent_7days": len(recent_donations),
+                "recent_amount": round(recent_amount, 2),
+            },
         }
+        
+        # Добавляем статус для проектов (для отображения в шаблоне)
+        for project in projects_list:
+            if not hasattr(project, 'status'):
+                status = getattr(project, 'moderation_status', 'pending')
+                if getattr(project, 'is_published', False):
+                    if project.current >= project.goal:
+                        project.status = 'completed'
+                    else:
+                        project.status = 'active'
+                else:
+                    project.status = status
         
         # Загружаем и рендерим шаблон
         base_dir = Path(__file__).parent
@@ -499,18 +548,21 @@ async def admin_panel(request: Request):
                 projects=projects_list,
                 users=users_list,
                 recent_comments=recent_comments[:20],
+                all_donations=all_donations_dict,
             )
             return HTMLResponse(content=html_content)
         else:
             # Если шаблон не найден, возвращаем простую HTML страницу
             return HTMLResponse(content=_generate_simple_admin_html(stats, projects_list, users_list, recent_comments[:20]))
     except Exception as e:
+        import traceback
         error_html = f"""
         <html>
         <head><title>Ошибка админ-панели</title></head>
         <body>
             <h1>Ошибка загрузки админ-панели</h1>
             <p>{str(e)}</p>
+            <pre>{traceback.format_exc()}</pre>
             <p>Путь к шаблону: {template_path if 'template_path' in locals() else 'не определен'}</p>
         </body>
         </html>
@@ -694,6 +746,129 @@ async def delete_project_admin(project_id: str):
     return {"success": True, "message": "Project deleted"}
 
 
+# ----------------------- Модерация проектов -----------------------
+@app.post("/api/v1/admin/projects/{project_id}/approve")
+async def approve_project(project_id: str):
+    """Одобрить проект (опубликовать)"""
+    project = projects.get(project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    
+    # Обновляем статус проекта
+    project_dict = project.dict()
+    project_dict["is_published"] = True
+    project_dict["moderation_status"] = "approved"
+    project_dict["likes_count"] = len(likes_by_project.get(project_id, []))
+    project_dict["comments_count"] = len(comments_by_project.get(project_id, []))
+    project_dict["supporters_count"] = len(donations_by_project.get(project_id, []))
+    
+    updated_project = Project(**project_dict)
+    projects[project_id] = updated_project
+    
+    await manager.broadcast({"type": "project_approved", "project_id": project_id})
+    return {"success": True, "message": "Project approved", "project": updated_project.dict()}
+
+
+@app.post("/api/v1/admin/projects/{project_id}/reject")
+async def reject_project(project_id: str, reason: Optional[str] = Query(None)):
+    """Отклонить проект"""
+    project = projects.get(project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    
+    # Обновляем статус проекта
+    project_dict = project.dict()
+    project_dict["is_published"] = False
+    project_dict["moderation_status"] = "rejected"
+    project_dict["likes_count"] = len(likes_by_project.get(project_id, []))
+    project_dict["comments_count"] = len(comments_by_project.get(project_id, []))
+    project_dict["supporters_count"] = len(donations_by_project.get(project_id, []))
+    
+    updated_project = Project(**project_dict)
+    projects[project_id] = updated_project
+    
+    await manager.broadcast({"type": "project_rejected", "project_id": project_id, "reason": reason})
+    return {"success": True, "message": "Project rejected", "reason": reason, "project": updated_project.dict()}
+
+
+@app.get("/api/v1/admin/projects/pending", response_model=List[Project])
+async def get_pending_projects():
+    """Получить список проектов на модерации"""
+    result = []
+    for project in projects.values():
+        status = getattr(project, 'moderation_status', 'pending')
+        if status == 'pending':
+            project_dict = project.dict()
+            if 'is_published' not in project_dict:
+                project_dict['is_published'] = False
+            if 'moderation_status' not in project_dict:
+                project_dict['moderation_status'] = 'pending'
+            project_dict["likes_count"] = len(likes_by_project.get(project.id, []))
+            project_dict["comments_count"] = len(comments_by_project.get(project.id, []))
+            project_dict["supporters_count"] = len(donations_by_project.get(project.id, []))
+            result.append(Project(**project_dict))
+    return result
+
+
+@app.patch("/api/v1/admin/projects/{project_id}")
+async def update_project_admin(project_id: str, updates: dict):
+    """Редактировать проект через админ-панель"""
+    project = projects.get(project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    
+    # Обновляем поля проекта
+    project_dict = project.dict()
+    for key, value in updates.items():
+        if key in project_dict:
+            project_dict[key] = value
+    
+    # Обновляем статус модерации если изменили status
+    if 'status' in updates:
+        status = updates['status']
+        if status == 'approved':
+            project_dict['is_published'] = True
+            project_dict['moderation_status'] = 'approved'
+        elif status == 'rejected':
+            project_dict['is_published'] = False
+            project_dict['moderation_status'] = 'rejected'
+        elif status == 'pending':
+            project_dict['is_published'] = False
+            project_dict['moderation_status'] = 'pending'
+    
+    project_dict["likes_count"] = len(likes_by_project.get(project_id, []))
+    project_dict["comments_count"] = len(comments_by_project.get(project_id, []))
+    project_dict["supporters_count"] = len(donations_by_project.get(project_id, []))
+    
+    updated_project = Project(**project_dict)
+    projects[project_id] = updated_project
+    
+    await manager.broadcast({"type": "project_updated", "project_id": project_id})
+    return {"success": True, "message": "Project updated", "project": updated_project.dict()}
+
+
+@app.delete("/api/v1/admin/comments/{comment_id}")
+async def delete_comment_admin(comment_id: str, project_id: str = Query(...)):
+    """Удалить комментарий через админ-панель"""
+    if project_id not in comments_by_project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    
+    comments_list = comments_by_project[project_id]
+    comment_to_delete = None
+    for comment in comments_list:
+        if comment.id == comment_id:
+            comment_to_delete = comment
+            break
+    
+    if not comment_to_delete:
+        raise HTTPException(status_code=404, detail="Comment not found")
+    
+    comments_list.remove(comment_to_delete)
+    
+    await manager.broadcast({"type": "comment_deleted", "project_id": project_id, "comment_id": comment_id})
+    return {"success": True, "message": "Comment deleted"}
+
+
 # ----------------------- Root -----------------------
 @app.get("/")
 async def root():
@@ -707,7 +882,7 @@ from datetime import datetime, timedelta
 from typing import List, Dict, Optional
 import uuid
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, UploadFile, File, Request
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, UploadFile, File, Request, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse
@@ -735,6 +910,8 @@ class Project(BaseModel):
     likes_count: int = 0
     comments_count: int = 0
     supporters_count: int = 0
+    is_published: bool = False  # Проект опубликован (прошел модерацию)
+    moderation_status: str = "pending"  # pending, approved, rejected
 
 
 class Comment(BaseModel):
@@ -927,6 +1104,8 @@ async def create_project(payload: ProjectCreate):
         likes_count=0,
         comments_count=0,
         supporters_count=0,
+        is_published=False,  # По умолчанию не опубликован
+        moderation_status="pending",  # На модерации
     )
     projects[new_id] = project
     comments_by_project[new_id] = []
@@ -1396,6 +1575,70 @@ async def delete_project_admin(project_id: str):
     
     await manager.broadcast({"type": "project_deleted", "project_id": project_id})
     return {"success": True, "message": "Project deleted"}
+
+# ----------------------- Модерация проектов -----------------------
+@app.post("/api/v1/admin/projects/{project_id}/approve")
+async def approve_project(project_id: str):
+    """Одобрить проект (опубликовать)"""
+    project = projects.get(project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    
+    # Обновляем статус проекта
+    project_dict = project.dict()
+    project_dict["is_published"] = True
+    project_dict["moderation_status"] = "approved"
+    project_dict["likes_count"] = len(likes_by_project.get(project_id, []))
+    project_dict["comments_count"] = len(comments_by_project.get(project_id, []))
+    project_dict["supporters_count"] = len(donations_by_project.get(project_id, []))
+    
+    updated_project = Project(**project_dict)
+    projects[project_id] = updated_project
+    
+    await manager.broadcast({"type": "project_approved", "project_id": project_id})
+    return {"success": True, "message": "Project approved", "project": updated_project.dict()}
+
+
+@app.post("/api/v1/admin/projects/{project_id}/reject")
+async def reject_project(project_id: str, reason: Optional[str] = Query(None)):
+    """Отклонить проект"""
+    project = projects.get(project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    
+    # Обновляем статус проекта
+    project_dict = project.dict()
+    project_dict["is_published"] = False
+    project_dict["moderation_status"] = "rejected"
+    project_dict["likes_count"] = len(likes_by_project.get(project_id, []))
+    project_dict["comments_count"] = len(comments_by_project.get(project_id, []))
+    project_dict["supporters_count"] = len(donations_by_project.get(project_id, []))
+    
+    updated_project = Project(**project_dict)
+    projects[project_id] = updated_project
+    
+    await manager.broadcast({"type": "project_rejected", "project_id": project_id, "reason": reason})
+    return {"success": True, "message": "Project rejected", "reason": reason, "project": updated_project.dict()}
+
+
+@app.get("/api/v1/admin/projects/pending", response_model=List[Project])
+async def get_pending_projects():
+    """Получить список проектов на модерации"""
+    result = []
+    for project in projects.values():
+        status = getattr(project, 'moderation_status', 'pending')
+        if status == 'pending':
+            project_dict = project.dict()
+            if 'is_published' not in project_dict:
+                project_dict['is_published'] = False
+            if 'moderation_status' not in project_dict:
+                project_dict['moderation_status'] = 'pending'
+            project_dict["likes_count"] = len(likes_by_project.get(project.id, []))
+            project_dict["comments_count"] = len(comments_by_project.get(project.id, []))
+            project_dict["supporters_count"] = len(donations_by_project.get(project.id, []))
+            result.append(Project(**project_dict))
+    return result
+
 
 # ----------------------- Root -----------------------
 @app.get("/")
