@@ -1405,5 +1405,4 @@ async def delete_project_admin(project_id: str):
 
 @app.get("/")
 async def root():
-    return {"status": "ok", "projects": len(projects)}
-﻿
+    return {"status": "ok", "projects": len(projects)}﻿
