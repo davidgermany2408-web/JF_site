@@ -21,9 +21,13 @@ COPY backend/ .
 # Создание директории для загрузок
 RUN mkdir -p uploads/images uploads/videos
 
+# Копирование и настройка скрипта запуска
+COPY backend/start.sh .
+RUN chmod +x start.sh
+
 # Открытие порта
 EXPOSE 8000
 
-# Команда запуска (Railway автоматически устанавливает переменную PORT)
-CMD sh -c "uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000}"
+# Команда запуска
+CMD ["./start.sh"]
 

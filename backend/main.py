@@ -1,12 +1,4 @@
-"""
-Минимальный FastAPI backend для локальной синхронизации с мобильным клиентом.
-- REST: проекты и комментарии (ин‑мемори, без БД)
-- WS: широковещательные уведомления о новых комментариях/обновлениях проекта
-"""
-@app.get("/health")
-async def health():
-    return {"status": "healthy"}
-    
+
 from datetime import datetime, timedelta
 from typing import List, Dict, Optional
 import uuid
@@ -1407,7 +1399,6 @@ async def delete_project_admin(project_id: str):
 
 
 # ----------------------- Root -----------------------
-@app.get("/")
-async def root():
-    return {"status": "ok", "projects": len(projects)}
-﻿
+@app.get("/health")
+async def health():
+    return {"status": "healthy", "service": "jamiki-fund-backend"}
