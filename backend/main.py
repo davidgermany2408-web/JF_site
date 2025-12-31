@@ -1405,6 +1405,6 @@ async def delete_project_admin(project_id: str):
 
 @app.get("/health")
 async def health():
-    return {"status": "healthy"}
+    return {"status": "healthy", "service": "jamiki-fund-backend"}
 # ----------------------- Root -----------------------
 ﻿
