@@ -485,7 +485,7 @@
                             <td>{{ project.creator_name or 'Неизвестно' }}</td>
                             <td>{{ project.category }}</td>
                             <td>{{ project.goal }} ₽</td>
-                            <td>{{ project.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+                            <td>{{ project.created_at | format_datetime('%d.%m.%Y %H:%M') }}</td>
                             <td>
                                 <button class="btn btn-success" onclick="approveProject('{{ project.id }}')">✓ Одобрить</button>
                                 <button class="btn btn-danger" onclick="rejectProject('{{ project.id }}')">✗ Отклонить</button>
@@ -522,7 +522,7 @@
                             <td>{{ comment.project_id[:8] }}...</td>
                             <td>{{ comment.user_name }}</td>
                             <td>{{ comment.content[:60] }}{% if comment.content|length > 60 %}...{% endif %}</td>
-                            <td>{{ comment.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+                            <td>{{ comment.created_at | format_datetime('%d.%m.%Y %H:%M') }}</td>
                             <td>
                                 {% if comment.is_deleted %}
                                 <span class="badge badge-rejected">Удален</span>
@@ -586,7 +586,7 @@
                             <td>{{ project_id[:8] }}...</td>
                             <td>{{ donation.user_name or donation.user_id }}</td>
                             <td>{{ donation.amount }} ₽</td>
-                            <td>{{ donation.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+                            <td>{{ donation.created_at | format_datetime('%d.%m.%Y %H:%M') }}</td>
                             <td>
                                 <span class="badge badge-completed">{{ donation.status }}</span>
                             </td>
@@ -619,7 +619,7 @@
                             <td>{{ user.id[:8] }}...</td>
                             <td>{{ user.name }}</td>
                             <td>{{ user.email }}</td>
-                            <td>{{ user.created_at.strftime('%d.%m.%Y') }}</td>
+                            <td>{{ user.created_at | format_datetime('%d.%m.%Y') }}</td>
                         </tr>
                         {% endfor %}
                     </tbody>

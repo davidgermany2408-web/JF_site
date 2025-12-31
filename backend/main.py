@@ -7,7 +7,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Uplo
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse
-from jinja2 import Template
+from jinja2 import Template, Environment
 from pydantic import BaseModel
 import os
 import shutil
@@ -507,7 +507,13 @@ async def admin_panel(request: Request):
         # Подготовка данных для финансового раздела
         all_donations_dict = {}
         for project_id, donations_list in donations_by_project.items():
-            all_donations_dict[project_id] = donations_list
+            donations_dict_list = []
+            for donation in donations_list:
+                donation_dict = donation.dict() if hasattr(donation, 'dict') else donation
+                if isinstance(donation_dict.get('created_at'), datetime):
+                    donation_dict['created_at'] = donation_dict['created_at'].isoformat()
+                donations_dict_list.append(donation_dict)
+            all_donations_dict[project_id] = donations_dict_list
         
         # Структура данных для шаблона (соответствует ожиданиям admin.html)
         stats = {
@@ -572,6 +578,28 @@ async def admin_panel(request: Request):
                 comment_dict['created_at'] = comment_dict['created_at'].isoformat()
             recent_comments_dict.append(comment_dict)
         
+        # Создаем Jinja2 окружение с фильтром для форматирования дат
+        def format_datetime(value, format_str='%d.%m.%Y %H:%M'):
+            """Форматирует дату из ISO строки или datetime объекта"""
+            if not value:
+                return 'N/A'
+            if isinstance(value, str):
+                try:
+                    # Пробуем распарсить ISO строку
+                    if 'T' in value:
+                        dt = datetime.fromisoformat(value.replace('Z', '+00:00'))
+                    else:
+                        dt = datetime.fromisoformat(value)
+                    return dt.strftime(format_str)
+                except:
+                    return str(value)
+            elif isinstance(value, datetime):
+                return value.strftime(format_str)
+            return str(value)
+        
+        env = Environment()
+        env.filters['format_datetime'] = format_datetime
+        
         # Загружаем и рендерим шаблон
         base_dir = Path(__file__).parent
         template_path = base_dir / "templates" / "admin.html"
@@ -580,7 +608,7 @@ async def admin_panel(request: Request):
             with open(template_path, "r", encoding="utf-8") as f:
                 template_content = f.read()
             
-            template = Template(template_content)
+            template = env.from_string(template_content)
             html_content = template.render(
                 stats=stats,
                 projects=projects_dict_list,
