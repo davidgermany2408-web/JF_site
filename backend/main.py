@@ -1403,8 +1403,7 @@ async def delete_project_admin(project_id: str):
     await manager.broadcast({"type": "project_deleted", "project_id": project_id})
     return {"success": True, "message": "Project deleted"}
 
-@app.get("/health")
-async def health():
-    return {"status": "healthy", "service": "jamiki-fund-backend"}
-# ----------------------- Root -----------------------
+@app.get("/")
+async def root():
+    return {"status": "ok", "projects": len(projects)}
 ﻿
