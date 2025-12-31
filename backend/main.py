@@ -3,6 +3,10 @@
 - REST: проекты и комментарии (ин‑мемори, без БД)
 - WS: широковещательные уведомления о новых комментариях/обновлениях проекта
 """
+@app.get("/health")
+async def health():
+    return {"status": "healthy"}
+    
 from datetime import datetime, timedelta
 from typing import List, Dict, Optional
 import uuid
