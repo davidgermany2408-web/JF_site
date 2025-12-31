@@ -8,4 +8,10 @@ bcrypt==4.1.2
 PyJWT==2.8.0
 python-multipart==0.0.6
 websockets==11.0.3
+sqlalchemy==2.0.20
+alembic==1.11.1
+psycopg2-binary==2.9.7
+asyncpg==0.28.0
+redis==5.0.1
+hiredis==2.3.2
 

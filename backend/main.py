@@ -3,15 +3,28 @@ from datetime import datetime, timedelta
 from typing import List, Dict, Optional
 import uuid
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, UploadFile, File, Request, Query
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, UploadFile, File, Request, Query, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse
 from jinja2 import Template, Environment
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 import os
 import shutil
 from pathlib import Path
+
+# Импорты для работы с БД
+try:
+    from database import get_db, init_db, Base, engine
+    from models_db import UserDB, ProjectDB, CommentDB, DonationDB, LikeDB, SessionDB
+    from db_service import DatabaseService
+    from cache_service import cache_service
+    DB_ENABLED = True
+except ImportError as e:
+    DB_ENABLED = False
+    cache_service = None
+    print(f"⚠️ База данных не настроена, используется in-memory хранилище: {e}")
 
 
 # ----------------------- Модели -----------------------
@@ -180,27 +193,92 @@ app.add_middleware(
 # Статические файлы
 app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 
+# Инициализация БД при старте (если включена)
+if DB_ENABLED:
+    @app.on_event("startup")
+    async def startup_event():
+        """Инициализация БД и Redis при запуске приложения"""
+        try:
+            init_db()
+            print("✅ База данных инициализирована")
+        except Exception as e:
+            print(f"⚠️ Ошибка инициализации БД: {e}")
+            print("   Используется in-memory хранилище")
+        
+        # Проверка Redis (уже инициализирован в cache_service)
+        if cache_service and cache_service.enabled:
+            print("✅ Redis подключен и готов к работе")
+        else:
+            print("⚠️ Redis недоступен, кэширование отключено")
+
 
 # ----------------------- REST -----------------------
 @app.get("/api/v1/projects", response_model=List[Project])
-async def list_projects():
-    """Получить список опубликованных проектов"""
-    result = []
-    for project in projects.values():
-        # Показываем только опубликованные проекты
-        if not getattr(project, 'is_published', False):
-            continue
-        project_dict = project.dict()
-        # Добавляем поля модерации, если их нет
-        if 'is_published' not in project_dict:
-            project_dict['is_published'] = False
-        if 'moderation_status' not in project_dict:
-            project_dict['moderation_status'] = 'pending'
-        project_dict["likes_count"] = len(likes_by_project.get(project.id, []))
-        project_dict["comments_count"] = len(comments_by_project.get(project.id, []))
-        project_dict["supporters_count"] = len(donations_by_project.get(project.id, []))
-        result.append(Project(**project_dict))
-    return result
+async def list_projects(
+    limit: int = 100,
+    offset: int = 0,
+    db: Session = Depends(get_db) if DB_ENABLED else None
+):
+    """Получить список опубликованных проектов (с кэшированием)"""
+    # Проверяем кэш
+    if cache_service and cache_service.enabled:
+        cached = cache_service.get_projects(limit=limit, offset=offset)
+        if cached is not None:
+            return [Project(**p) for p in cached]
+    
+    if DB_ENABLED and db:
+        # Используем БД
+        db_service = DatabaseService(db)
+        db_projects = db_service.get_published_projects(limit=limit, offset=offset)
+        result = []
+        for p in db_projects:
+            project_dict = {
+                "id": p.id,
+                "title": p.title,
+                "description": p.description,
+                "goal": p.goal,
+                "current": p.current,
+                "created_at": p.created_at,
+                "category": p.category,
+                "video_url": p.video_url,
+                "image_urls": p.image_urls or [],
+                "creator_id": p.creator_id,
+                "creator_name": p.creator_name,
+                "creator_avatar": p.creator_avatar,
+                "likes_count": p.likes_count,
+                "comments_count": p.comments_count,
+                "supporters_count": p.supporters_count,
+                "is_published": p.is_published,
+                "moderation_status": p.moderation_status
+            }
+            result.append(Project(**project_dict))
+        
+        # Сохраняем в кэш
+        if cache_service and cache_service.enabled:
+            cache_service.set_projects([p.dict() for p in result], limit=limit, offset=offset)
+        
+        return result
+    else:
+        # Fallback на in-memory
+        result = []
+        for project in projects.values():
+            if not getattr(project, 'is_published', False):
+                continue
+            project_dict = project.dict()
+            if 'is_published' not in project_dict:
+                project_dict['is_published'] = False
+            if 'moderation_status' not in project_dict:
+                project_dict['moderation_status'] = 'pending'
+            project_dict["likes_count"] = len(likes_by_project.get(project.id, []))
+            project_dict["comments_count"] = len(comments_by_project.get(project.id, []))
+            project_dict["supporters_count"] = len(donations_by_project.get(project.id, []))
+            result.append(Project(**project_dict))
+        
+        # Сохраняем в кэш
+        if cache_service and cache_service.enabled:
+            cache_service.set_projects([p.dict() for p in result], limit=limit, offset=offset)
+        
+        return result
 
 
 @app.get("/api/v1/projects/{project_id}", response_model=Project)

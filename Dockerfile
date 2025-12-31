@@ -25,6 +25,9 @@ RUN mkdir -p uploads/images uploads/videos
 COPY backend/start.sh .
 RUN chmod +x start.sh
 
+# Создание директории для шаблонов (для админ-панели)
+RUN mkdir -p templates
+
 # Открытие порта
 EXPOSE 8000
 

@@ -17,6 +17,7 @@ dependencies:
   # Локальное хранилище
   shared_preferences: ^2.2.2
   path_provider: ^2.1.1
+  sqflite: ^2.4.1
   
   # Видео плеер
   video_player: ^2.8.2
