@@ -3,9 +3,7 @@
 - REST: проекты и комментарии (ин‑мемори, без БД)
 - WS: широковещательные уведомления о новых комментариях/обновлениях проекта
 """
-@app.get("/health")
-async def health():
-    return {"status": "healthy"}
+
     
 from datetime import datetime, timedelta
 from typing import List, Dict, Optional
@@ -1405,9 +1403,8 @@ async def delete_project_admin(project_id: str):
     await manager.broadcast({"type": "project_deleted", "project_id": project_id})
     return {"success": True, "message": "Project deleted"}
 
-
+@app.get("/health")
+async def health():
+    return {"status": "healthy"}
 # ----------------------- Root -----------------------
-@app.get("/")
-async def root():
-    return {"status": "ok", "projects": len(projects)}
 ﻿
