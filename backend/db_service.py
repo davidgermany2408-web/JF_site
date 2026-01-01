@@ -2,6 +2,7 @@
 Сервис для работы с базой данных
 Преобразует между Pydantic моделями и SQLAlchemy моделями
 """
+import uuid
 from sqlalchemy.orm import Session
 from sqlalchemy import func, and_, or_
 from typing import List, Optional
@@ -359,18 +360,6 @@ class DatabaseService:
             SessionDB.expires_at < datetime.utcnow()
         ).delete()
         self.db.commit()
-
-
-Преобразует между Pydantic моделями и SQLAlchemy моделями
-"""
-from sqlalchemy.orm import Session
-from sqlalchemy import func, and_, or_
-from typing import List, Optional
-from datetime import datetime, timedelta
-from models_db import UserDB, ProjectDB, CommentDB, DonationDB, LikeDB, SessionDB
-
-
-class DatabaseService:
     """Сервис для работы с БД"""
     
     def __init__(self, db: Session):
