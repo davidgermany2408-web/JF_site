@@ -203,6 +203,12 @@ class DatabaseService:
             CommentDB.is_deleted == False
         ).order_by(CommentDB.created_at.desc()).limit(limit).all()
     
+    def get_all_comments(self) -> List[CommentDB]:
+        """Получить все комментарии (для админ-панели)"""
+        return self.db.query(CommentDB).filter(
+            CommentDB.is_deleted == False
+        ).order_by(CommentDB.created_at.desc()).all()
+    
     # ==================== DONATIONS ====================
     
     def get_donations(self, project_id: str) -> List[DonationDB]:
@@ -253,6 +259,22 @@ class DatabaseService:
             DonationDB.created_at >= since
         ).scalar()
         return float(result) if result else 0.0
+    
+    def get_all_donations(self) -> List[DonationDB]:
+        """Получить все донаты (для админ-панели)"""
+        return self.db.query(DonationDB).filter(
+            DonationDB.status == "succeeded"
+        ).order_by(DonationDB.created_at.desc()).all()
+    
+    def get_donations_by_project(self) -> dict:
+        """Получить донаты, сгруппированные по проектам"""
+        all_donations = self.get_all_donations()
+        result = {}
+        for donation in all_donations:
+            if donation.project_id not in result:
+                result[donation.project_id] = []
+            result[donation.project_id].append(donation)
+        return result
     
     # ==================== LIKES ====================
     
