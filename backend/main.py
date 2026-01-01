@@ -1,25 +1,24 @@
 
-from datetime import datetime, timedelta
-from typing import List, Dict, Optional
+from datetime import datetime
+from typing import List, Optional
 import uuid
 import logging
 from pathlib import Path
 import os
-import shutil
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, UploadFile, File, Request, Query, Depends, RequestValidationError
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, UploadFile, File, Request, Query, Depends
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, JSONResponse
-from jinja2 import Template, Environment
+from jinja2 import Environment
 from pydantic import BaseModel, Field, validator
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
-from starlette import status
 
 # Импорты для работы с БД
-from database import get_db, init_db, Base, engine
-from models_db import UserDB, ProjectDB, CommentDB, DonationDB, LikeDB, SessionDB
+from database import get_db, init_db, engine
+from models_db import UserDB, ProjectDB, CommentDB
 from db_service import DatabaseService
 from cache_service import cache_service
 
@@ -54,7 +53,6 @@ except ImportError:
 
 # Настройка логирования
 import logging.handlers
-from pathlib import Path
 
 # Создаем директорию для логов
 log_dir = Path("logs")
@@ -219,19 +217,31 @@ class UserLogin(BaseModel):
         return v.lower().strip()
 
 
-class Like(BaseModel):
-    project_id: str
-    user_id: str
-
-
-class Donation(BaseModel):
-    project_id: str
-    user_id: str
-    amount: float
-    created_at: datetime
-
-
 # In-memory хранилище удалено - используется только PostgreSQL
+
+
+# ----------------------- Helper функции -----------------------
+def _db_project_to_dict(db_project) -> dict:
+    """Преобразует проект из БД в словарь для Pydantic модели"""
+    return {
+        "id": db_project.id,
+        "title": db_project.title,
+        "description": db_project.description,
+        "goal": db_project.goal,
+        "current": db_project.current,
+        "created_at": db_project.created_at,
+        "category": db_project.category,
+        "video_url": db_project.video_url,
+        "image_urls": db_project.image_urls or [],
+        "creator_id": db_project.creator_id,
+        "creator_name": db_project.creator_name,
+        "creator_avatar": db_project.creator_avatar,
+        "likes_count": db_project.likes_count,
+        "comments_count": db_project.comments_count,
+        "supporters_count": db_project.supporters_count,
+        "is_published": db_project.is_published,
+        "moderation_status": db_project.moderation_status
+    }
 
 
 # ----------------------- WS менеджер -----------------------
@@ -373,28 +383,7 @@ async def list_projects(
     # Используем БД
     db_service = DatabaseService(db)
     db_projects = db_service.get_published_projects(limit=limit, offset=offset)
-    result = []
-    for p in db_projects:
-        project_dict = {
-            "id": p.id,
-            "title": p.title,
-            "description": p.description,
-            "goal": p.goal,
-            "current": p.current,
-            "created_at": p.created_at,
-            "category": p.category,
-            "video_url": p.video_url,
-            "image_urls": p.image_urls or [],
-            "creator_id": p.creator_id,
-            "creator_name": p.creator_name,
-            "creator_avatar": p.creator_avatar,
-            "likes_count": p.likes_count,
-            "comments_count": p.comments_count,
-            "supporters_count": p.supporters_count,
-            "is_published": p.is_published,
-            "moderation_status": p.moderation_status
-        }
-        result.append(Project(**project_dict))
+    result = [Project(**_db_project_to_dict(p)) for p in db_projects]
     
     # Сохраняем в кэш
     if cache_service and cache_service.enabled:
@@ -421,30 +410,11 @@ async def get_project(
     if not db_project:
         raise HTTPException(status_code=404, detail="Project not found")
     
-    project_dict = {
-        "id": db_project.id,
-        "title": db_project.title,
-        "description": db_project.description,
-        "goal": db_project.goal,
-        "current": db_project.current,
-        "created_at": db_project.created_at,
-        "category": db_project.category,
-        "video_url": db_project.video_url,
-        "image_urls": db_project.image_urls or [],
-        "creator_id": db_project.creator_id,
-        "creator_name": db_project.creator_name,
-        "creator_avatar": db_project.creator_avatar,
-        "likes_count": db_project.likes_count,
-        "comments_count": db_project.comments_count,
-        "supporters_count": db_project.supporters_count,
-        "is_published": db_project.is_published,
-        "moderation_status": db_project.moderation_status
-    }
-    project = Project(**project_dict)
+    project = Project(**_db_project_to_dict(db_project))
     
     # Сохраняем в кэш
     if cache_service and cache_service.enabled:
-        cache_service.set_project(project_dict)
+        cache_service.set_project(_db_project_to_dict(db_project))
     
     return project
 
@@ -471,25 +441,7 @@ async def create_project(
     db_project = db_service.create_project(project_data)
     
     # Преобразуем в Pydantic модель
-    project = Project(
-        id=db_project.id,
-        title=db_project.title,
-        description=db_project.description,
-        goal=db_project.goal,
-        current=db_project.current,
-        created_at=db_project.created_at,
-        category=db_project.category,
-        video_url=db_project.video_url,
-        image_urls=db_project.image_urls or [],
-        creator_id=db_project.creator_id,
-        creator_name=db_project.creator_name,
-        creator_avatar=db_project.creator_avatar,
-        likes_count=db_project.likes_count,
-        comments_count=db_project.comments_count,
-        supporters_count=db_project.supporters_count,
-        is_published=db_project.is_published,
-        moderation_status=db_project.moderation_status
-    )
+    project = Project(**_db_project_to_dict(db_project))
     
     # Инвалидируем кэш
     if cache_service and cache_service.enabled:
@@ -1199,26 +1151,7 @@ async def approve_project(
         cache_service.invalidate_project(project_id)
     
     # Преобразуем в Pydantic модель
-    project_dict = {
-        "id": db_project.id,
-        "title": db_project.title,
-        "description": db_project.description,
-        "goal": db_project.goal,
-        "current": db_project.current,
-        "created_at": db_project.created_at,
-        "category": db_project.category,
-        "video_url": db_project.video_url,
-        "image_urls": db_project.image_urls or [],
-        "creator_id": db_project.creator_id,
-        "creator_name": db_project.creator_name,
-        "creator_avatar": db_project.creator_avatar,
-        "likes_count": db_project.likes_count,
-        "comments_count": db_project.comments_count,
-        "supporters_count": db_project.supporters_count,
-        "is_published": db_project.is_published,
-        "moderation_status": db_project.moderation_status
-    }
-    updated_project = Project(**project_dict)
+    updated_project = Project(**_db_project_to_dict(db_project))
     
     await manager.broadcast({"type": "project_approved", "project_id": project_id})
     return {"success": True, "message": "Project approved", "project": updated_project.dict()}
@@ -1244,26 +1177,7 @@ async def reject_project(
         cache_service.invalidate_project(project_id)
     
     # Преобразуем в Pydantic модель
-    project_dict = {
-        "id": db_project.id,
-        "title": db_project.title,
-        "description": db_project.description,
-        "goal": db_project.goal,
-        "current": db_project.current,
-        "created_at": db_project.created_at,
-        "category": db_project.category,
-        "video_url": db_project.video_url,
-        "image_urls": db_project.image_urls or [],
-        "creator_id": db_project.creator_id,
-        "creator_name": db_project.creator_name,
-        "creator_avatar": db_project.creator_avatar,
-        "likes_count": db_project.likes_count,
-        "comments_count": db_project.comments_count,
-        "supporters_count": db_project.supporters_count,
-        "is_published": db_project.is_published,
-        "moderation_status": db_project.moderation_status
-    }
-    updated_project = Project(**project_dict)
+    updated_project = Project(**_db_project_to_dict(db_project))
     
     await manager.broadcast({"type": "project_rejected", "project_id": project_id, "reason": reason})
     return {"success": True, "message": "Project rejected", "reason": reason, "project": updated_project.dict()}
@@ -1278,29 +1192,7 @@ async def get_pending_projects(
     # Используем БД
     db_service = DatabaseService(db)
     db_projects = db_service.get_pending_projects()
-    result = []
-    for p in db_projects:
-        project_dict = {
-            "id": p.id,
-            "title": p.title,
-            "description": p.description,
-            "goal": p.goal,
-            "current": p.current,
-            "created_at": p.created_at,
-            "category": p.category,
-            "video_url": p.video_url,
-            "image_urls": p.image_urls or [],
-            "creator_id": p.creator_id,
-            "creator_name": p.creator_name,
-            "creator_avatar": p.creator_avatar,
-            "likes_count": p.likes_count,
-            "comments_count": p.comments_count,
-            "supporters_count": p.supporters_count,
-            "is_published": p.is_published,
-            "moderation_status": p.moderation_status
-        }
-        result.append(Project(**project_dict))
-    return result
+    return [Project(**_db_project_to_dict(p)) for p in db_projects]
 
 
 @app.patch("/api/v1/admin/projects/{project_id}")
@@ -1318,26 +1210,7 @@ async def update_project_admin(
         raise HTTPException(status_code=404, detail="Project not found")
     
     # Преобразуем в Pydantic модель
-    project_dict = {
-        "id": db_project.id,
-        "title": db_project.title,
-        "description": db_project.description,
-        "goal": db_project.goal,
-        "current": db_project.current,
-        "created_at": db_project.created_at,
-        "category": db_project.category,
-        "video_url": db_project.video_url,
-        "image_urls": db_project.image_urls or [],
-        "creator_id": db_project.creator_id,
-        "creator_name": db_project.creator_name,
-        "creator_avatar": db_project.creator_avatar,
-        "likes_count": db_project.likes_count,
-        "comments_count": db_project.comments_count,
-        "supporters_count": db_project.supporters_count,
-        "is_published": db_project.is_published,
-        "moderation_status": db_project.moderation_status
-    }
-    updated_project = Project(**project_dict)
+    updated_project = Project(**_db_project_to_dict(db_project))
     
     # Инвалидируем кэш
     if cache_service and cache_service.enabled:

@@ -56,3 +56,60 @@ logs/
 README.md
 docs/
 
+.git
+.gitignore
+
+# Python
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+env
+venv
+venv311
+pip-log.txt
+pip-delete-this-directory.txt
+.tox
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.log
+.git
+.mypy_cache
+.pytest_cache
+.hypothesis
+
+# Flutter
+jamiki_fund/.dart_tool
+jamiki_fund/build
+jamiki_fund/.flutter-plugins
+jamiki_fund/.flutter-plugins-dependencies
+jamiki_fund/.packages
+jamiki_fund/pubspec.lock
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Environment files (будут переопределены в Railway)
+.env.local
+.env.development
+
+# Documentation
+README.md
+docs/
+
