@@ -409,3 +409,4 @@ sentry_sdk.capture_message("Важное событие", level="warning")
 - [ ] Мониторинг настроен в Railway
 
 
+
