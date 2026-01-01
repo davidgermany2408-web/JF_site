@@ -2,23 +2,117 @@
 from datetime import datetime, timedelta
 from typing import List, Dict, Optional
 import uuid
-
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, UploadFile, File, Request, Query, Depends
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse
-from jinja2 import Template, Environment
-from pydantic import BaseModel
-from sqlalchemy.orm import Session
+import logging
+from pathlib import Path
 import os
 import shutil
-from pathlib import Path
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, UploadFile, File, Request, Query, Depends, RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import HTMLResponse, JSONResponse
+from jinja2 import Template, Environment
+from pydantic import BaseModel, Field, validator
+from sqlalchemy.orm import Session
+from sqlalchemy.exc import SQLAlchemyError
+from starlette import status
 
 # Импорты для работы с БД
 from database import get_db, init_db, Base, engine
 from models_db import UserDB, ProjectDB, CommentDB, DonationDB, LikeDB, SessionDB
 from db_service import DatabaseService
 from cache_service import cache_service
+
+# Импорты для аутентификации
+try:
+    from auth_middleware import get_current_user, get_current_admin, optional_auth, create_access_token, create_refresh_token
+    AUTH_AVAILABLE = True
+except ImportError:
+    AUTH_AVAILABLE = False
+    # logger будет создан позже после настройки логирования
+
+# Импорты для утилит
+try:
+    from utils import sanitize_html, sanitize_text, sanitize_filename
+    UTILS_AVAILABLE = True
+except ImportError:
+    UTILS_AVAILABLE = False
+    # logger будет создан позже
+
+# Импорты для production улучшений
+try:
+    from config import config
+    from middleware import RateLimitMiddleware, LoggingMiddleware, SecurityHeadersMiddleware
+    from exceptions import validation_exception_handler, database_exception_handler, general_exception_handler
+    PRODUCTION_FEATURES = True
+except ImportError:
+    # Fallback для обратной совместимости
+    PRODUCTION_FEATURES = False
+    class SimpleConfig:
+        ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "*").split(",") if os.getenv("ALLOWED_ORIGINS") else ["*"]
+    config = SimpleConfig()
+
+# Настройка логирования
+import logging.handlers
+from pathlib import Path
+
+# Создаем директорию для логов
+log_dir = Path("logs")
+log_dir.mkdir(exist_ok=True)
+
+# Получаем уровень логирования из конфига
+log_level = getattr(config, 'LOG_LEVEL', 'INFO') if PRODUCTION_FEATURES else 'INFO'
+log_file = getattr(config, 'LOG_FILE', 'logs/app.log') if PRODUCTION_FEATURES else 'logs/app.log'
+
+# Настройка handlers
+handlers = [logging.StreamHandler()]  # Консольный вывод
+
+# Файловый handler с ротацией (если доступна конфигурация)
+if PRODUCTION_FEATURES:
+    try:
+        max_bytes = getattr(config, 'LOG_MAX_BYTES', 10485760)  # 10MB
+        backup_count = getattr(config, 'LOG_BACKUP_COUNT', 5)
+        file_handler = logging.handlers.RotatingFileHandler(
+            log_file,
+            maxBytes=max_bytes,
+            backupCount=backup_count,
+            encoding='utf-8'
+        )
+        handlers.append(file_handler)
+    except Exception as e:
+        print(f"⚠️ Failed to setup file logging: {e}")
+
+logging.basicConfig(
+    level=getattr(logging, log_level.upper(), logging.INFO),
+    format='%(asctime)s - %(name)s - %(levelname)s - [%(filename)s:%(lineno)d] - %(message)s',
+    handlers=handlers
+)
+logger = logging.getLogger(__name__)
+
+# Инициализация Sentry для error tracking (опционально)
+if PRODUCTION_FEATURES:
+    try:
+        sentry_dsn = getattr(config, 'SENTRY_DSN', None)
+        sentry_enabled = getattr(config, 'SENTRY_ENABLED', False)
+        if sentry_enabled and sentry_dsn:
+            import sentry_sdk
+            from sentry_sdk.integrations.fastapi import FastApiIntegration
+            from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
+            
+            sentry_sdk.init(
+                dsn=sentry_dsn,
+                integrations=[
+                    FastApiIntegration(),
+                    SqlalchemyIntegration(),
+                ],
+                traces_sample_rate=0.1,  # 10% транзакций для производительности
+                environment=getattr(config, 'ENVIRONMENT', 'production'),
+            )
+            logger.info("✅ Sentry error tracking enabled")
+    except ImportError:
+        logger.warning("⚠️ Sentry SDK not installed. Install with: pip install sentry-sdk[fastapi]")
+    except Exception as e:
+        logger.warning(f"⚠️ Failed to initialize Sentry: {e}")
 
 
 # ----------------------- Модели -----------------------
@@ -54,20 +148,38 @@ class Comment(BaseModel):
 class CommentCreate(BaseModel):
     project_id: str
     user_id: str
-    user_name: str
-    content: str
+    user_name: str = Field(..., min_length=1, max_length=100)
+    content: str = Field(..., min_length=1, max_length=5000)
+    
+    @validator('content')
+    def validate_content(cls, v):
+        if not v or not v.strip():
+            raise ValueError('Content cannot be empty')
+        return v.strip()
 
 
 class ProjectCreate(BaseModel):
-    title: str
-    description: str
-    goal: float
-    category: str = "general"
-    video_url: Optional[str] = None
-    image_urls: List[str] = []
-    creator_id: Optional[str] = None
-    creator_name: Optional[str] = None
-    creator_avatar: Optional[str] = None
+    title: str = Field(..., min_length=1, max_length=200)
+    description: str = Field(..., min_length=10, max_length=10000)
+    goal: float = Field(..., gt=0, le=1000000000)  # От 0 до 1 миллиарда
+    category: str = Field(default="general", max_length=50)
+    video_url: Optional[str] = Field(None, max_length=500)
+    image_urls: List[str] = Field(default_factory=list, max_items=10)
+    creator_id: Optional[str] = Field(None, max_length=100)
+    creator_name: Optional[str] = Field(None, max_length=100)
+    creator_avatar: Optional[str] = Field(None, max_length=500)
+    
+    @validator('title', 'description')
+    def validate_text_fields(cls, v):
+        if not v or not v.strip():
+            raise ValueError('Field cannot be empty')
+        return v.strip()
+    
+    @validator('goal')
+    def validate_goal(cls, v):
+        if v <= 0:
+            raise ValueError('Goal must be greater than 0')
+        return v
 
 
 class User(BaseModel):
@@ -79,14 +191,32 @@ class User(BaseModel):
 
 
 class UserCreate(BaseModel):
-    email: str
-    password: str
-    name: str
+    email: str = Field(..., regex=r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$')
+    password: str = Field(..., min_length=8, max_length=100)
+    name: str = Field(..., min_length=1, max_length=100)
+    
+    @validator('email')
+    def validate_email(cls, v):
+        if not v or '@' not in v:
+            raise ValueError('Invalid email format')
+        return v.lower().strip()
+    
+    @validator('password')
+    def validate_password(cls, v):
+        if len(v) < 8:
+            raise ValueError('Password must be at least 8 characters long')
+        return v
 
 
 class UserLogin(BaseModel):
-    email: str
-    password: str
+    email: str = Field(..., min_length=1, max_length=255)
+    password: str = Field(..., min_length=1, max_length=100)
+    
+    @validator('email')
+    def validate_email(cls, v):
+        if not v or '@' not in v:
+            raise ValueError('Invalid email format')
+        return v.lower().strip()
 
 
 class Like(BaseModel):
@@ -140,13 +270,49 @@ UPLOAD_DIR.mkdir(exist_ok=True)
 (UPLOAD_DIR / "videos").mkdir(exist_ok=True)
 
 # ----------------------- Приложение -----------------------
-app = FastAPI(title="JamikiFund Local Backend", version="0.1.0")
+app = FastAPI(title="JamikiFund Backend", version="0.1.0")
+
+# Добавляем production middleware если доступны
+if PRODUCTION_FEATURES:
+    try:
+        # Валидация конфигурации (не критично для работы)
+        try:
+            config.validate()
+        except ValueError as e:
+            logger.warning(f"Configuration validation warning: {e}")
+        
+        # Security headers middleware
+        app.add_middleware(SecurityHeadersMiddleware)
+        
+        # Logging middleware
+        app.add_middleware(LoggingMiddleware)
+        
+        # Rate limiting middleware
+        app.add_middleware(
+            RateLimitMiddleware,
+            requests_per_minute=getattr(config, 'RATE_LIMIT_PER_MINUTE', 60),
+            requests_per_hour=getattr(config, 'RATE_LIMIT_PER_HOUR', 1000)
+        )
+        
+        # Обработчики исключений
+        app.add_exception_handler(RequestValidationError, validation_exception_handler)
+        app.add_exception_handler(SQLAlchemyError, database_exception_handler)
+        app.add_exception_handler(Exception, general_exception_handler)
+        
+        logger.info("✅ Production features enabled")
+    except Exception as e:
+        logger.warning(f"⚠️ Failed to enable production features: {e}")
+
+# CORS настройки (обновлены для production)
+allowed_origins = config.ALLOWED_ORIGINS if hasattr(config, 'ALLOWED_ORIGINS') else ["*"]
+if "*" in allowed_origins and os.getenv("ENVIRONMENT") == "production":
+    logger.warning("⚠️ CORS allows all origins in production! Set ALLOWED_ORIGINS environment variable.")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allowed_origins,
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -157,18 +323,37 @@ app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 @app.on_event("startup")
 async def startup_event():
     """Инициализация БД и Redis при запуске приложения"""
-    try:
-        init_db()
-        print("✅ База данных инициализирована")
-    except Exception as e:
-        print(f"❌ Критическая ошибка инициализации БД: {e}")
-        raise  # Останавливаем приложение, если БД не работает
+    # В production используйте миграции Alembic вместо init_db()
+    # Для разработки можно использовать init_db()
+    use_migrations = os.getenv("USE_MIGRATIONS", "true").lower() == "true"
+    
+    if not use_migrations:
+        # Только для разработки - создание таблиц напрямую
+        try:
+            init_db()
+            logger.info("✅ База данных инициализирована (без миграций)")
+        except Exception as e:
+            logger.error(f"❌ Критическая ошибка инициализации БД: {e}")
+            raise
+    else:
+        # В production проверяем, что миграции применены
+        try:
+            from sqlalchemy import inspect
+            inspector = inspect(engine)
+            tables = inspector.get_table_names()
+            if not tables:
+                logger.warning("⚠️ Таблицы не найдены. Примените миграции: alembic upgrade head")
+            else:
+                logger.info(f"✅ База данных подключена ({len(tables)} таблиц)")
+        except Exception as e:
+            logger.error(f"❌ Ошибка проверки БД: {e}")
+            raise
     
     # Проверка Redis (уже инициализирован в cache_service)
     if cache_service and cache_service.enabled:
-        print("✅ Redis подключен и готов к работе")
+        logger.info("✅ Redis подключен и готов к работе")
     else:
-        print("⚠️ Redis недоступен, кэширование отключено")
+        logger.warning("⚠️ Redis недоступен, кэширование отключено")
 
 
 # ----------------------- REST -----------------------
@@ -317,32 +502,82 @@ async def create_project(
 # ----------------------- Загрузка файлов -----------------------
 @app.post("/api/v1/upload/image")
 async def upload_image(file: UploadFile = File(...)):
-    """Загрузка изображения"""
-    file_ext = Path(file.filename).suffix
+    """Загрузка изображения с валидацией"""
+    # Проверка типа файла
+    file_ext = Path(file.filename).suffix.lower().lstrip('.')
+    allowed_types = getattr(config, 'ALLOWED_IMAGE_TYPES', ['jpg', 'jpeg', 'png', 'gif', 'webp']) if PRODUCTION_FEATURES else ['jpg', 'jpeg', 'png', 'gif', 'webp']
+    
+    if file_ext not in allowed_types:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid file type. Allowed: {', '.join(allowed_types)}"
+        )
+    
+    # Проверка размера файла
+    content = await file.read()
+    max_size_mb = getattr(config, 'MAX_UPLOAD_SIZE_MB', 10) if PRODUCTION_FEATURES else 10
+    size_mb = len(content) / (1024 * 1024)
+    if size_mb > max_size_mb:
+        raise HTTPException(
+            status_code=400,
+            detail=f"File too large. Maximum size: {max_size_mb}MB"
+        )
+    
+    # Сохранение файла
     file_id = str(uuid.uuid4())
-    file_path = UPLOAD_DIR / "images" / f"{file_id}{file_ext}"
+    file_path = UPLOAD_DIR / "images" / f"{file_id}.{file_ext}"
     
     with open(file_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
+        buffer.write(content)
     
-    # Возвращаем относительный URL (клиент добавит базовый URL)
-    file_url = f"/uploads/images/{file_id}{file_ext}"
+    file_url = f"/uploads/images/{file_id}.{file_ext}"
+    logger.info(f"Image uploaded: {file_url} ({size_mb:.2f}MB)")
     return {"url": file_url, "filename": file.filename}
 
 
 @app.post("/api/v1/upload/video")
 async def upload_video(file: UploadFile = File(...)):
-    """Загрузка видео"""
-    file_ext = Path(file.filename).suffix
+    """Загрузка видео с валидацией"""
+    # Очистка имени файла
+    safe_filename = sanitize_filename(file.filename) if UTILS_AVAILABLE else file.filename
+    
+    # Проверка типа файла
+    file_ext = Path(safe_filename).suffix.lower().lstrip('.')
+    allowed_types = getattr(config, 'ALLOWED_VIDEO_TYPES', ['mp4', 'webm', 'mov']) if PRODUCTION_FEATURES else ['mp4', 'webm', 'mov']
+    
+    if file_ext not in allowed_types:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid file type. Allowed: {', '.join(allowed_types)}"
+        )
+    
+    # Проверка MIME type (дополнительная валидация)
+    if file.content_type and not any(ext in file.content_type.lower() for ext in ['video/mp4', 'video/webm', 'video/quicktime']):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid MIME type. Only video files are allowed"
+        )
+    
+    # Проверка размера файла (видео может быть больше)
+    content = await file.read()
+    max_size_mb = getattr(config, 'MAX_UPLOAD_SIZE_MB', 100) if PRODUCTION_FEATURES else 100  # Видео до 100MB
+    size_mb = len(content) / (1024 * 1024)
+    if size_mb > max_size_mb:
+        raise HTTPException(
+            status_code=400,
+            detail=f"File too large. Maximum size: {max_size_mb}MB"
+        )
+    
+    # Сохранение файла
     file_id = str(uuid.uuid4())
-    file_path = UPLOAD_DIR / "videos" / f"{file_id}{file_ext}"
+    file_path = UPLOAD_DIR / "videos" / f"{file_id}.{file_ext}"
     
     with open(file_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
+        buffer.write(content)
     
-    # Возвращаем URL для доступа к файлу (используем относительный путь)
-    file_url = f"/uploads/videos/{file_id}{file_ext}"
-    return {"url": file_url, "filename": file.filename}
+    file_url = f"/uploads/videos/{file_id}.{file_ext}"
+    logger.info(f"Video uploaded: {file_url} ({size_mb:.2f}MB) by {safe_filename}")
+    return {"url": file_url, "filename": safe_filename}
 
 
 @app.post("/api/v1/comments", response_model=Comment)
@@ -1036,7 +1271,8 @@ async def reject_project(
 
 @app.get("/api/v1/admin/projects/pending", response_model=List[Project])
 async def get_pending_projects(
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: UserDB = Depends(get_current_admin) if AUTH_AVAILABLE else None
 ):
     """Получить список проектов на модерации"""
     # Используем БД
@@ -1116,7 +1352,8 @@ async def update_project_admin(
 async def delete_comment_admin(
     comment_id: str,
     project_id: str = Query(...),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: UserDB = Depends(get_current_admin) if AUTH_AVAILABLE else None
 ):
     """Удалить комментарий через админ-панель"""
     db_service = DatabaseService(db)
@@ -1147,6 +1384,37 @@ async def root(db: Session = Depends(get_db)):
 
 
 @app.get("/health")
-async def health():
-    return {"status": "healthy", "service": "jamiki-fund-backend"}
+async def health(db: Session = Depends(get_db)):
+    """Health check с проверкой БД и Redis"""
+    checks = {
+        "status": "healthy",
+        "service": "jamiki-fund-backend",
+        "database": "unknown",
+        "redis": "unknown"
+    }
+    
+    # Проверка БД
+    try:
+        from sqlalchemy import text
+        result = db.execute(text("SELECT 1"))
+        result.fetchone()  # Выполняем запрос
+        checks["database"] = "connected"
+    except Exception as e:
+        logger.error(f"Database health check failed: {e}")
+        checks["database"] = "disconnected"
+        checks["status"] = "unhealthy"
+    
+    # Проверка Redis
+    if cache_service and cache_service.enabled:
+        try:
+            cache_service.client.ping()
+            checks["redis"] = "connected"
+        except Exception as e:
+            logger.warning(f"Redis health check failed: {e}")
+            checks["redis"] = "disconnected"
+    else:
+        checks["redis"] = "disabled"
+    
+    status_code = 200 if checks["status"] == "healthy" else 503
+    return JSONResponse(content=checks, status_code=status_code)
 

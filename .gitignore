@@ -71,8 +71,8 @@ logs/
 # Uploads (можно оставить структуру, но исключить файлы)
 backend/uploads/images/*
 backend/uploads/videos/*
-!backend/uploads/images/.gitkeep
-!backend/uploads/videos/.gitkeep
+!backend/uploads/images/
+!backend/uploads/videos/
 
 # IDE
 .vscode/

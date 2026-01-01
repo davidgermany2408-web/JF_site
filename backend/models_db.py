@@ -1,7 +1,7 @@
 """
 SQLAlchemy модели для базы данных
 """
-from sqlalchemy import Column, String, Float, DateTime, Boolean, ForeignKey, Integer, Text, JSON
+from sqlalchemy import Column, String, Float, DateTime, Boolean, ForeignKey, Integer, Text, JSON, Index
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from datetime import datetime
@@ -40,6 +40,12 @@ class UserDB(Base):
 class ProjectDB(Base):
     """Модель проекта в БД"""
     __tablename__ = "projects"
+    __table_args__ = (
+        # Составной индекс для быстрого поиска опубликованных проектов
+        Index('idx_projects_published_status', 'is_published', 'moderation_status', 'created_at'),
+        # Индекс для поиска проектов по создателю и статусу
+        Index('idx_projects_creator_status', 'creator_id', 'is_published', 'moderation_status'),
+    )
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     creator_id = Column(String, ForeignKey("users.id"), nullable=True, index=True)
@@ -78,13 +84,17 @@ class ProjectDB(Base):
 class CommentDB(Base):
     """Модель комментария в БД"""
     __tablename__ = "comments"
+    __table_args__ = (
+        # Составной индекс для быстрого поиска комментариев проекта
+        Index('idx_comments_project_created', 'project_id', 'is_deleted', 'created_at'),
+    )
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     project_id = Column(String, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
     user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
     user_name = Column(String, nullable=False)
     content = Column(Text, nullable=False)
-    is_deleted = Column(Boolean, default=False)
+    is_deleted = Column(Boolean, default=False, index=True)
     deleted_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
 
@@ -96,13 +106,19 @@ class CommentDB(Base):
 class DonationDB(Base):
     """Модель доната в БД"""
     __tablename__ = "donations"
+    __table_args__ = (
+        # Составной индекс для быстрого поиска донатов проекта
+        Index('idx_donations_project_status_created', 'project_id', 'status', 'created_at'),
+        # Индекс для статистики по пользователям
+        Index('idx_donations_user_status', 'user_id', 'status', 'created_at'),
+    )
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     project_id = Column(String, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
     user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
     amount = Column(Float, nullable=False)
     currency = Column(String, default="RUB")
-    status = Column(String, default="succeeded")  # pending, succeeded, failed, refunded
+    status = Column(String, default="succeeded", index=True)  # pending, succeeded, failed, refunded
     payment_method = Column(String, default="card")
     external_id = Column(String, nullable=True)  # ID из платежной системы
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
@@ -117,9 +133,9 @@ class LikeDB(Base):
     """Модель лайка в БД"""
     __tablename__ = "likes"
 
-    project_id = Column(String, ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
-    user_id = Column(String, ForeignKey("users.id"), primary_key=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    project_id = Column(String, ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True, index=True)
+    user_id = Column(String, ForeignKey("users.id"), primary_key=True, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
 
     # Связи
     project = relationship("ProjectDB", back_populates="likes_rel")
