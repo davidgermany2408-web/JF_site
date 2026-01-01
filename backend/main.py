@@ -7,7 +7,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Uplo
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse
-from jinja2 import Template
+from jinja2 import Template, Environment
 from pydantic import BaseModel
 import os
 import shutil
@@ -476,13 +476,39 @@ async def admin_panel(request: Request):
         projects_list = sorted(projects.values(), key=lambda x: x.created_at, reverse=True)
         users_list = sorted(users.values(), key=lambda x: x.created_at, reverse=True)
         
+        # Добавляем status к проектам для шаблона
+        projects_with_status = []
+        for p in projects_list:
+            p_dict = p.dict() if hasattr(p, 'dict') else dict(p)
+            # Определяем статус на основе текущей суммы и цели
+            if p.current >= p.goal:
+                p_dict['status'] = 'completed'
+            elif p.current > 0:
+                p_dict['status'] = 'active'
+            else:
+                p_dict['status'] = 'pending'
+            projects_with_status.append(p_dict)
+        
         stats = {
-            "total_projects": total_projects,
-            "active_projects": active_projects,
-            "total_users": total_users,
-            "total_comments": total_comments,
-            "total_donations": total_donations,
-            "total_amount": round(total_amount, 2),
+            "projects": {
+                "total": total_projects,
+                "pending": sum(1 for p in projects_with_status if p.get('status') == 'pending'),
+                "approved": sum(1 for p in projects_with_status if p.get('status') == 'active' or p.get('status') == 'completed'),
+                "rejected": 0,
+            },
+            "users": {
+                "total": total_users,
+            },
+            "comments": {
+                "total": total_comments,
+                "active": total_comments,
+            },
+            "donations": {
+                "total": total_donations,
+                "total_amount": round(total_amount, 2),
+                "recent_7days": 0,
+                "recent_amount": round(total_amount, 2),
+            },
         }
         
         # Загружаем и рендерим шаблон
@@ -493,12 +519,62 @@ async def admin_panel(request: Request):
             with open(template_path, "r", encoding="utf-8") as f:
                 template_content = f.read()
             
-            template = Template(template_content)
+            # Создаем Environment с кастомным фильтром для форматирования дат
+            env = Environment()
+            
+            def format_datetime(value, format_string='%d.%m.%Y %H:%M'):
+                """Форматирует datetime в строку"""
+                if value is None:
+                    return ''
+                if isinstance(value, str):
+                    try:
+                        # Пытаемся распарсить ISO формат
+                        value = datetime.fromisoformat(value.replace('Z', '+00:00'))
+                    except:
+                        return value
+                if isinstance(value, datetime):
+                    return value.strftime(format_string)
+                return str(value)
+            
+            env.filters['format_datetime'] = format_datetime
+            
+            template = env.from_string(template_content)
+            
+            # Подготавливаем данные для шаблона
+            # Преобразуем donations_by_project в формат для шаблона
+            all_donations = {}
+            for project_id, donations_list in donations_by_project.items():
+                donations_dict = []
+                for donation in donations_list:
+                    donation_dict = donation.dict() if hasattr(donation, 'dict') else dict(donation)
+                    # Добавляем user_name, если его нет
+                    if 'user_name' not in donation_dict:
+                        user_id = donation_dict.get('user_id', '')
+                        user = users.get(user_id)
+                        donation_dict['user_name'] = user.name if user else user_id
+                    donations_dict.append(donation_dict)
+                all_donations[project_id] = donations_dict
+            
+            # Преобразуем комментарии и пользователей в словари для шаблона
+            recent_comments_dict = []
+            for comment in recent_comments[:20]:
+                comment_dict = comment.dict() if hasattr(comment, 'dict') else dict(comment)
+                # Добавляем is_deleted, если его нет
+                if 'is_deleted' not in comment_dict:
+                    comment_dict['is_deleted'] = False
+                recent_comments_dict.append(comment_dict)
+            
+            users_dict = []
+            for user in users_list:
+                user_dict = user.dict() if hasattr(user, 'dict') else dict(user)
+                users_dict.append(user_dict)
+            
             html_content = template.render(
                 stats=stats,
-                projects=projects_list,
-                users=users_list,
-                recent_comments=recent_comments[:20],
+                projects=projects_with_status,
+                users=users_dict,
+                recent_comments=recent_comments_dict,
+                all_donations=all_donations,
             )
             return HTMLResponse(content=html_content)
         else:
@@ -711,7 +787,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Uplo
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse
-from jinja2 import Template
+from jinja2 import Template, Environment
 from pydantic import BaseModel
 import os
 import shutil
