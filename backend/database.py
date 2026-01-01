@@ -1,7 +1,7 @@
 """
 Настройка подключения к базе данных
 """
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker, Session
 from sqlalchemy.pool import StaticPool
 from config import DATABASE_URL, DB_POOL_SIZE, DB_MAX_OVERFLOW, DB_POOL_RECYCLE, DB_POOL_TIMEOUT
@@ -37,11 +37,15 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 def init_db():
     """Инициализация базы данных (создание таблиц)"""
     try:
-        Base.metadata.create_all(bind=engine)
+        # Для PostgreSQL: создаем таблицы, если их нет, или обновляем структуру
+        # ВАЖНО: create_all не обновляет существующие таблицы
+        # Для обновления существующих таблиц нужно использовать миграции Alembic
+        Base.metadata.create_all(bind=engine, checkfirst=True)
         logger.info("✅ База данных инициализирована")
     except Exception as e:
         logger.error(f"❌ Ошибка инициализации БД: {e}")
-        raise
+        # Не прерываем запуск, возможно таблицы уже созданы
+        # Для обновления структуры используйте миграции Alembic
 
 
 def get_db() -> Session:
@@ -53,11 +57,10 @@ def get_db() -> Session:
         db.close()
 
 
-def check_db_connection() -> bool:
+def check_db_connection(db: Session) -> bool:
     """Проверка подключения к БД"""
     try:
-        with engine.connect() as conn:
-            conn.execute("SELECT 1")
+        db.execute(text("SELECT 1"))
         return True
     except Exception as e:
         logger.error(f"❌ Ошибка подключения к БД: {e}")

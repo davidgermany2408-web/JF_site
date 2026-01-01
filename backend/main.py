@@ -116,11 +116,6 @@ class Donation(BaseModel):
     created_at: datetime
 
 
-# ----------------------- Инициализация БД -----------------------
-# Инициализируем таблицы при старте
-init_db()
-
-
 # ----------------------- WS менеджер -----------------------
 class ConnectionManager:
     def __init__(self):
@@ -174,9 +169,22 @@ app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 @app.on_event("startup")
 async def startup_event():
     """Инициализация при старте приложения"""
+    # Инициализируем таблицы БД
+    try:
+        init_db()
+        logger.info("✅ База данных инициализирована")
+    except Exception as e:
+        logger.error(f"❌ Ошибка инициализации БД: {e}")
+        # Продолжаем запуск, возможно таблицы уже созданы
+    
     # Подключаемся к Redis
-    cache_service = await get_cache_service()
-    logger.info("Application started")
+    try:
+        cache_service = await get_cache_service()
+        logger.info("✅ Redis подключен")
+    except Exception as e:
+        logger.warning(f"⚠️ Redis не подключен: {e}")
+    
+    logger.info("✅ Приложение запущено")
 
 @app.on_event("shutdown")
 async def shutdown_event():
