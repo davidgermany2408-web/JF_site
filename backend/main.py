@@ -940,3 +940,4 @@ async def health(db: Session = Depends(get_db)):
         "database": db_status,
         "redis": redis_status,
         "environment": ENVIRONMENT,
+    }
