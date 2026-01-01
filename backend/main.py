@@ -15,16 +15,10 @@ import shutil
 from pathlib import Path
 
 # Импорты для работы с БД
-try:
-    from database import get_db, init_db, Base, engine
-    from models_db import UserDB, ProjectDB, CommentDB, DonationDB, LikeDB, SessionDB
-    from db_service import DatabaseService
-    from cache_service import cache_service
-    DB_ENABLED = True
-except ImportError as e:
-    DB_ENABLED = False
-    cache_service = None
-    print(f"⚠️ База данных не настроена, используется in-memory хранилище: {e}")
+from database import get_db, init_db, Base, engine
+from models_db import UserDB, ProjectDB, CommentDB, DonationDB, LikeDB, SessionDB
+from db_service import DatabaseService
+from cache_service import cache_service
 
 
 # ----------------------- Модели -----------------------
@@ -107,41 +101,7 @@ class Donation(BaseModel):
     created_at: datetime
 
 
-# ----------------------- Данные в памяти -----------------------
-projects: Dict[str, Project] = {}
-comments_by_project: Dict[str, List[Comment]] = {}
-users: Dict[str, User] = {}
-likes_by_project: Dict[str, List[str]] = {}  # project_id -> [user_ids]
-donations_by_project: Dict[str, List[Donation]] = {}  # project_id -> [donations]
-user_sessions: Dict[str, str] = {}  # token -> user_id
-
-# Заполним демо-данными
-def _seed():
-    p1 = Project(
-        id="1",
-        title="Demo project",
-        description="Локальный демо-проект",
-        goal=1000,
-        current=200,
-        category="demo",
-        created_at=datetime.utcnow(),
-        video_url="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-        image_urls=["https://picsum.photos/400/600?random=1"],
-    )
-    projects[p1.id] = p1
-    comments_by_project[p1.id] = [
-        Comment(
-            id=str(uuid.uuid4()),
-            project_id=p1.id,
-            user_id="demo_user",
-            user_name="Demo User",
-            content="Удачи проекту!",
-            created_at=datetime.utcnow(),
-        )
-    ]
-
-
-_seed()
+# In-memory хранилище удалено - используется только PostgreSQL
 
 
 # ----------------------- WS менеджер -----------------------
@@ -193,23 +153,22 @@ app.add_middleware(
 # Статические файлы
 app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 
-# Инициализация БД при старте (если включена)
-if DB_ENABLED:
-    @app.on_event("startup")
-    async def startup_event():
-        """Инициализация БД и Redis при запуске приложения"""
-        try:
-            init_db()
-            print("✅ База данных инициализирована")
-        except Exception as e:
-            print(f"⚠️ Ошибка инициализации БД: {e}")
-            print("   Используется in-memory хранилище")
-        
-        # Проверка Redis (уже инициализирован в cache_service)
-        if cache_service and cache_service.enabled:
-            print("✅ Redis подключен и готов к работе")
-        else:
-            print("⚠️ Redis недоступен, кэширование отключено")
+# Инициализация БД и Redis при старте
+@app.on_event("startup")
+async def startup_event():
+    """Инициализация БД и Redis при запуске приложения"""
+    try:
+        init_db()
+        print("✅ База данных инициализирована")
+    except Exception as e:
+        print(f"❌ Критическая ошибка инициализации БД: {e}")
+        raise  # Останавливаем приложение, если БД не работает
+    
+    # Проверка Redis (уже инициализирован в cache_service)
+    if cache_service and cache_service.enabled:
+        print("✅ Redis подключен и готов к работе")
+    else:
+        print("⚠️ Redis недоступен, кэширование отключено")
 
 
 # ----------------------- REST -----------------------
@@ -217,7 +176,7 @@ if DB_ENABLED:
 async def list_projects(
     limit: int = 100,
     offset: int = 0,
-    db: Session = Depends(get_db) if DB_ENABLED else None
+    db: Session = Depends(get_db)
 ):
     """Получить список опубликованных проектов (с кэшированием)"""
     # Проверяем кэш
@@ -226,100 +185,131 @@ async def list_projects(
         if cached is not None:
             return [Project(**p) for p in cached]
     
-    if DB_ENABLED and db:
-        # Используем БД
-        db_service = DatabaseService(db)
-        db_projects = db_service.get_published_projects(limit=limit, offset=offset)
-        result = []
-        for p in db_projects:
-            project_dict = {
-                "id": p.id,
-                "title": p.title,
-                "description": p.description,
-                "goal": p.goal,
-                "current": p.current,
-                "created_at": p.created_at,
-                "category": p.category,
-                "video_url": p.video_url,
-                "image_urls": p.image_urls or [],
-                "creator_id": p.creator_id,
-                "creator_name": p.creator_name,
-                "creator_avatar": p.creator_avatar,
-                "likes_count": p.likes_count,
-                "comments_count": p.comments_count,
-                "supporters_count": p.supporters_count,
-                "is_published": p.is_published,
-                "moderation_status": p.moderation_status
-            }
-            result.append(Project(**project_dict))
-        
-        # Сохраняем в кэш
-        if cache_service and cache_service.enabled:
-            cache_service.set_projects([p.dict() for p in result], limit=limit, offset=offset)
-        
-        return result
-    else:
-        # Fallback на in-memory
-        result = []
-        for project in projects.values():
-            if not getattr(project, 'is_published', False):
-                continue
-            project_dict = project.dict()
-            if 'is_published' not in project_dict:
-                project_dict['is_published'] = False
-            if 'moderation_status' not in project_dict:
-                project_dict['moderation_status'] = 'pending'
-            project_dict["likes_count"] = len(likes_by_project.get(project.id, []))
-            project_dict["comments_count"] = len(comments_by_project.get(project.id, []))
-            project_dict["supporters_count"] = len(donations_by_project.get(project.id, []))
-            result.append(Project(**project_dict))
-        
-        # Сохраняем в кэш
-        if cache_service and cache_service.enabled:
-            cache_service.set_projects([p.dict() for p in result], limit=limit, offset=offset)
-        
-        return result
+    # Используем БД
+    db_service = DatabaseService(db)
+    db_projects = db_service.get_published_projects(limit=limit, offset=offset)
+    result = []
+    for p in db_projects:
+        project_dict = {
+            "id": p.id,
+            "title": p.title,
+            "description": p.description,
+            "goal": p.goal,
+            "current": p.current,
+            "created_at": p.created_at,
+            "category": p.category,
+            "video_url": p.video_url,
+            "image_urls": p.image_urls or [],
+            "creator_id": p.creator_id,
+            "creator_name": p.creator_name,
+            "creator_avatar": p.creator_avatar,
+            "likes_count": p.likes_count,
+            "comments_count": p.comments_count,
+            "supporters_count": p.supporters_count,
+            "is_published": p.is_published,
+            "moderation_status": p.moderation_status
+        }
+        result.append(Project(**project_dict))
+    
+    # Сохраняем в кэш
+    if cache_service and cache_service.enabled:
+        cache_service.set_projects([p.dict() for p in result], limit=limit, offset=offset)
+    
+    return result
 
 
 @app.get("/api/v1/projects/{project_id}", response_model=Project)
-async def get_project(project_id: str):
-    project = projects.get(project_id)
-    if not project:
+async def get_project(
+    project_id: str,
+    db: Session = Depends(get_db)
+):
+    """Получить проект по ID (с кэшированием)"""
+    # Проверяем кэш
+    if cache_service and cache_service.enabled:
+        cached = cache_service.get_project(project_id)
+        if cached is not None:
+            return Project(**cached)
+    
+    # Используем БД
+    db_service = DatabaseService(db)
+    db_project = db_service.get_project(project_id)
+    if not db_project:
         raise HTTPException(status_code=404, detail="Project not found")
-    project_dict = project.dict()
-    project_dict["likes_count"] = len(likes_by_project.get(project_id, []))
-    project_dict["comments_count"] = len(comments_by_project.get(project_id, []))
-    project_dict["supporters_count"] = len(donations_by_project.get(project_id, []))
-    return Project(**project_dict)
+    
+    project_dict = {
+        "id": db_project.id,
+        "title": db_project.title,
+        "description": db_project.description,
+        "goal": db_project.goal,
+        "current": db_project.current,
+        "created_at": db_project.created_at,
+        "category": db_project.category,
+        "video_url": db_project.video_url,
+        "image_urls": db_project.image_urls or [],
+        "creator_id": db_project.creator_id,
+        "creator_name": db_project.creator_name,
+        "creator_avatar": db_project.creator_avatar,
+        "likes_count": db_project.likes_count,
+        "comments_count": db_project.comments_count,
+        "supporters_count": db_project.supporters_count,
+        "is_published": db_project.is_published,
+        "moderation_status": db_project.moderation_status
+    }
+    project = Project(**project_dict)
+    
+    # Сохраняем в кэш
+    if cache_service and cache_service.enabled:
+        cache_service.set_project(project_dict)
+    
+    return project
 
 
 @app.post("/api/v1/projects", response_model=Project)
-async def create_project(payload: ProjectCreate):
+async def create_project(
+    payload: ProjectCreate,
+    db: Session = Depends(get_db)
+):
     """Создать новый проект (по умолчанию на модерации)"""
-    new_id = str(uuid.uuid4())
+    # Используем БД
+    db_service = DatabaseService(db)
+    project_data = {
+        "title": payload.title,
+        "description": payload.description,
+        "goal": payload.goal,
+        "category": payload.category,
+        "video_url": payload.video_url,
+        "image_urls": payload.image_urls or [],
+        "creator_id": payload.creator_id,
+        "creator_name": payload.creator_name,
+        "creator_avatar": payload.creator_avatar,
+    }
+    db_project = db_service.create_project(project_data)
+    
+    # Преобразуем в Pydantic модель
     project = Project(
-        id=new_id,
-        title=payload.title,
-        description=payload.description,
-        goal=payload.goal,
-        current=0.0,
-        category=payload.category,
-        video_url=payload.video_url,
-        image_urls=payload.image_urls or [],
-        created_at=datetime.utcnow(),
-        creator_id=payload.creator_id,
-        creator_name=payload.creator_name,
-        creator_avatar=payload.creator_avatar,
-        likes_count=0,
-        comments_count=0,
-        supporters_count=0,
-        is_published=False,  # По умолчанию не опубликован
-        moderation_status="pending",  # На модерации
+        id=db_project.id,
+        title=db_project.title,
+        description=db_project.description,
+        goal=db_project.goal,
+        current=db_project.current,
+        created_at=db_project.created_at,
+        category=db_project.category,
+        video_url=db_project.video_url,
+        image_urls=db_project.image_urls or [],
+        creator_id=db_project.creator_id,
+        creator_name=db_project.creator_name,
+        creator_avatar=db_project.creator_avatar,
+        likes_count=db_project.likes_count,
+        comments_count=db_project.comments_count,
+        supporters_count=db_project.supporters_count,
+        is_published=db_project.is_published,
+        moderation_status=db_project.moderation_status
     )
-    projects[new_id] = project
-    comments_by_project[new_id] = []
-    likes_by_project[new_id] = []
-    donations_by_project[new_id] = []
+    
+    # Инвалидируем кэш
+    if cache_service and cache_service.enabled:
+        cache_service.invalidate_projects()
+    
     await manager.broadcast({"type": "project_created", "project": project.dict()})
     return project
 
@@ -356,127 +346,149 @@ async def upload_video(file: UploadFile = File(...)):
 
 
 @app.post("/api/v1/comments", response_model=Comment)
-async def add_comment(payload: CommentCreate):
-    if payload.project_id not in projects:
+async def add_comment(
+    payload: CommentCreate,
+    db: Session = Depends(get_db)
+):
+    """Добавить комментарий к проекту"""
+    # Проверяем существование проекта
+    db_service = DatabaseService(db)
+    project = db_service.get_project(payload.project_id)
+    if not project:
         raise HTTPException(status_code=404, detail="Project not found")
-
-    comment = Comment(
-        id=str(uuid.uuid4()),
+    
+    # Создаем комментарий
+    db_comment = db_service.create_comment(
         project_id=payload.project_id,
         user_id=payload.user_id,
         user_name=payload.user_name,
-        content=payload.content,
-        created_at=datetime.utcnow(),
+        content=payload.content
     )
-    comments_by_project.setdefault(payload.project_id, []).append(comment)
+    
+    # Преобразуем в Pydantic модель
+    comment = Comment(
+        id=db_comment.id,
+        project_id=db_comment.project_id,
+        user_id=db_comment.user_id,
+        user_name=db_comment.user_name,
+        content=db_comment.content,
+        created_at=db_comment.created_at
+    )
+    
+    # Инвалидируем кэш комментариев
+    if cache_service and cache_service.enabled:
+        cache_service.invalidate_comments(payload.project_id)
+    
     await manager.broadcast({"type": "comment_added", "comment": comment.dict()})
     return comment
 
 
 @app.get("/api/v1/comments/{project_id}", response_model=List[Comment])
-async def list_comments(project_id: str):
-    return comments_by_project.get(project_id, [])
+async def list_comments(
+    project_id: str,
+    db: Session = Depends(get_db)
+):
+    """Получить комментарии проекта"""
+    # Проверяем кэш
+    if cache_service and cache_service.enabled:
+        cached = cache_service.get_comments(project_id)
+        if cached is not None:
+            return [Comment(**c) for c in cached]
+    
+    # Используем БД
+    db_service = DatabaseService(db)
+    db_comments = db_service.get_comments(project_id)
+    result = []
+    for c in db_comments:
+        result.append(Comment(
+            id=c.id,
+            project_id=c.project_id,
+            user_id=c.user_id,
+            user_name=c.user_name,
+            content=c.content,
+            created_at=c.created_at
+        ))
+    
+    # Сохраняем в кэш
+    if cache_service and cache_service.enabled:
+        cache_service.set_comments(project_id, [c.dict() for c in result])
+    
+    return result
 
 
 # ----------------------- Auth -----------------------
-@app.post("/api/v1/auth/register", response_model=User)
-async def register(payload: UserCreate):
-    # Проверяем, что пользователь не существует
-    for user in users.values():
-        if user.email == payload.email:
-            raise HTTPException(status_code=400, detail="User already exists")
-    
-    new_id = str(uuid.uuid4())
-    user = User(
-        id=new_id,
-        email=payload.email,
-        name=payload.name,
-        created_at=datetime.utcnow(),
-    )
-    users[new_id] = user
-    return user
-
-
-@app.post("/api/v1/auth/login")
-async def login(payload: UserLogin):
-    # Простая проверка (в реальном приложении нужен хеш пароля)
-    # Ищем пользователя по email
-    found_user = None
-    for user in users.values():
-        if user.email == payload.email:
-            found_user = user
-            break
-    
-    # Если пользователь не найден, создаем нового (для совместимости)
-    if found_user is None:
-        new_id = str(uuid.uuid4())
-        found_user = User(
-            id=new_id,
-            email=payload.email,
-            name=payload.email.split('@')[0],
-            created_at=datetime.utcnow(),
-        )
-        users[new_id] = found_user
-    
-    token = str(uuid.uuid4())
-    user_sessions[token] = found_user.id
-    return {
-        "user": found_user.dict(),
-        "token": token,
-    }
-
-
-@app.get("/api/v1/users/profile")
-async def get_profile(token: str):
-    user_id = user_sessions.get(token)
-    if not user_id:
-        raise HTTPException(status_code=401, detail="Invalid token")
-    user = users.get(user_id)
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-    return user
-
-
-@app.get("/api/v1/users")
-async def list_users():
-    """Получить список всех пользователей"""
-    return list(users.values())
+# Старые эндпоинты аутентификации удалены - используется только AuthServiceFastApi
+# с эндпоинтами /auth/session, /auth/login, /auth/register и т.д.
 
 
 # ----------------------- Likes -----------------------
 @app.post("/api/v1/projects/{project_id}/like")
-async def like_project(project_id: str, user_id: str):
-    if project_id not in projects:
+async def like_project(
+    project_id: str,
+    user_id: str,
+    db: Session = Depends(get_db)
+):
+    """Лайкнуть проект"""
+    db_service = DatabaseService(db)
+    
+    # Проверяем существование проекта
+    project = db_service.get_project(project_id)
+    if not project:
         raise HTTPException(status_code=404, detail="Project not found")
     
-    if project_id not in likes_by_project:
-        likes_by_project[project_id] = []
+    # Лайкаем проект
+    liked = db_service.like_project(project_id, user_id)
+    if not liked:
+        # Уже лайкнуто
+        likes_count = db_service.get_project(project_id).likes_count
+        return {"liked": True, "likes_count": likes_count}
     
-    if user_id not in likes_by_project[project_id]:
-        likes_by_project[project_id].append(user_id)
-        await manager.broadcast({
-            "type": "project_liked",
-            "project_id": project_id,
-            "user_id": user_id,
-        })
+    # Инвалидируем кэш
+    if cache_service and cache_service.enabled:
+        cache_service.invalidate_project(project_id)
     
-    return {"liked": True, "likes_count": len(likes_by_project[project_id])}
+    await manager.broadcast({
+        "type": "project_liked",
+        "project_id": project_id,
+        "user_id": user_id,
+    })
+    
+    # Получаем обновленный проект
+    updated_project = db_service.get_project(project_id)
+    return {"liked": True, "likes_count": updated_project.likes_count}
 
 
 @app.delete("/api/v1/projects/{project_id}/like")
-async def unlike_project(project_id: str, user_id: str):
-    if project_id not in projects:
+async def unlike_project(
+    project_id: str,
+    user_id: str,
+    db: Session = Depends(get_db)
+):
+    """Убрать лайк с проекта"""
+    db_service = DatabaseService(db)
+    
+    # Проверяем существование проекта
+    project = db_service.get_project(project_id)
+    if not project:
         raise HTTPException(status_code=404, detail="Project not found")
     
-    if project_id in likes_by_project and user_id in likes_by_project[project_id]:
-        likes_by_project[project_id].remove(user_id)
+    # Убираем лайк
+    unliked = db_service.unlike_project(project_id, user_id)
+    
+    # Инвалидируем кэш
+    if cache_service and cache_service.enabled:
+        cache_service.invalidate_project(project_id)
+    
+    if unliked:
         await manager.broadcast({
             "type": "project_unliked",
             "project_id": project_id,
             "user_id": user_id,
         })
     
-    return {"liked": False, "likes_count": len(likes_by_project.get(project_id, []))}
+    # Получаем обновленный проект
+    updated_project = db_service.get_project(project_id)
+    return {"liked": False, "likes_count": updated_project.likes_count}
 
 
 # ----------------------- Donations -----------------------
@@ -486,30 +498,33 @@ class SupportRequest(BaseModel):
 
 
 @app.post("/api/v1/projects/{project_id}/support")
-async def support_project(project_id: str, request: SupportRequest):
-    if project_id not in projects:
+async def support_project(
+    project_id: str,
+    request: SupportRequest,
+    db: Session = Depends(get_db)
+):
+    """Поддержать проект (сделать донат)"""
+    db_service = DatabaseService(db)
+    
+    # Проверяем существование проекта
+    project = db_service.get_project(project_id)
+    if not project:
         raise HTTPException(status_code=404, detail="Project not found")
     
-    project = projects[project_id]
-    project.current += request.amount
-    
-    donation = Donation(
+    # Создаем донат
+    donation = db_service.create_donation(
         project_id=project_id,
         user_id=request.user_id,
-        amount=request.amount,
-        created_at=datetime.utcnow(),
+        amount=request.amount
     )
     
-    if project_id not in donations_by_project:
-        donations_by_project[project_id] = []
-    donations_by_project[project_id].append(donation)
+    # Получаем обновленный проект
+    updated_project = db_service.get_project(project_id)
     
-    # Обновляем счетчики
-    project_dict = project.dict()
-    project_dict["likes_count"] = len(likes_by_project.get(project_id, []))
-    project_dict["comments_count"] = len(comments_by_project.get(project_id, []))
-    project_dict["supporters_count"] = len(donations_by_project[project_id])
-    projects[project_id] = Project(**project_dict)
+    # Инвалидируем кэш
+    if cache_service and cache_service.enabled:
+        cache_service.invalidate_project(project_id)
+        cache_service.invalidate_projects()
     
     await manager.broadcast({
         "type": "project_supported",
@@ -520,8 +535,8 @@ async def support_project(project_id: str, request: SupportRequest):
     
     return {
         "success": True,
-        "current_amount": project.current,
-        "donations_count": len(donations_by_project[project_id]),
+        "current_amount": updated_project.current,
+        "donations_count": updated_project.supporters_count,
     }
 
 
@@ -543,53 +558,63 @@ async def websocket_updates(websocket: WebSocket):
 
 # ----------------------- Админ-панель -----------------------
 @app.get("/admin", response_class=HTMLResponse)
-async def admin_panel(request: Request):
+async def admin_panel(
+    request: Request,
+    db: Session = Depends(get_db)
+):
     """Админ-панель для мониторинга бекенда"""
     try:
-        # Собираем статистику по проектам
-        total_projects = len(projects)
-        pending_projects = sum(1 for p in projects.values() if getattr(p, 'moderation_status', 'pending') == 'pending')
-        approved_projects = sum(1 for p in projects.values() if getattr(p, 'moderation_status', 'approved') == 'approved')
-        rejected_projects = sum(1 for p in projects.values() if getattr(p, 'moderation_status', 'rejected') == 'rejected')
-        active_projects = sum(1 for p in projects.values() if p.current < p.goal and getattr(p, 'is_published', False))
+        db_service = DatabaseService(db)
+        
+        # Получаем все данные из БД
+        all_projects = db_service.get_all_projects()
+        all_users = db_service.get_all_users()
+        all_comments = db_service.get_all_comments()
+        all_donations = db_service.get_all_donations()
+        donations_by_project_dict = db_service.get_donations_by_project()
+        
+        # Статистика по проектам
+        total_projects = len(all_projects)
+        pending_projects = sum(1 for p in all_projects if p.moderation_status == 'pending')
+        approved_projects = sum(1 for p in all_projects if p.moderation_status == 'approved')
+        rejected_projects = sum(1 for p in all_projects if p.moderation_status == 'rejected')
+        active_projects = sum(1 for p in all_projects if p.current < p.goal and p.is_published)
         
         # Статистика по пользователям
-        total_users = len(users)
+        total_users = len(all_users)
         
         # Статистика по комментариям
-        all_comments = []
-        for comments_list in comments_by_project.values():
-            all_comments.extend(comments_list)
         total_comments = len(all_comments)
         active_comments = total_comments  # Все комментарии активны по умолчанию
         
         # Статистика по донатам
-        all_donations = []
-        for donations_list in donations_by_project.values():
-            all_donations.extend(donations_list)
         total_donations_count = len(all_donations)
-        total_amount = sum(d.amount for d in all_donations)
-        
-        # Донаты за последние 7 дней
-        seven_days_ago = datetime.utcnow() - timedelta(days=7)
-        recent_donations = [d for d in all_donations if d.created_at >= seven_days_ago]
-        recent_amount = sum(d.amount for d in recent_donations)
+        total_amount = db_service.get_total_donations_amount()
+        recent_amount = db_service.get_recent_donations_amount(days=7)
         
         # Получаем последние комментарии
-        recent_comments = sorted(all_comments, key=lambda x: x.created_at, reverse=True)
+        recent_comments = db_service.get_recent_comments(limit=20)
         
-        # Сортируем проекты по дате создания
-        projects_list = sorted(projects.values(), key=lambda x: x.created_at, reverse=True)
-        users_list = sorted(users.values(), key=lambda x: x.created_at, reverse=True)
+        # Сортируем проекты и пользователей (уже отсортированы в БД)
+        projects_list = all_projects
+        users_list = all_users
         
         # Подготовка данных для финансового раздела
         all_donations_dict = {}
-        for project_id, donations_list in donations_by_project.items():
+        for project_id, donations_list in donations_by_project_dict.items():
             donations_dict_list = []
             for donation in donations_list:
-                donation_dict = donation.dict() if hasattr(donation, 'dict') else donation
-                if isinstance(donation_dict.get('created_at'), datetime):
-                    donation_dict['created_at'] = donation_dict['created_at'].isoformat()
+                donation_dict = {
+                    "id": donation.id,
+                    "project_id": donation.project_id,
+                    "user_id": donation.user_id,
+                    "amount": donation.amount,
+                    "currency": donation.currency,
+                    "status": donation.status,
+                    "payment_method": donation.payment_method,
+                    "created_at": donation.created_at.isoformat() if isinstance(donation.created_at, datetime) else donation.created_at,
+                    "processed_at": donation.processed_at.isoformat() if donation.processed_at and isinstance(donation.processed_at, datetime) else donation.processed_at,
+                }
                 donations_dict_list.append(donation_dict)
             all_donations_dict[project_id] = donations_dict_list
         
@@ -611,7 +636,7 @@ async def admin_panel(request: Request):
             "donations": {
                 "total": total_donations_count,
                 "total_amount": round(total_amount, 2),
-                "recent_7days": len(recent_donations),
+                "recent_7days": len([d for d in all_donations if (datetime.utcnow() - d.created_at).days <= 7]),
                 "recent_amount": round(recent_amount, 2),
             },
         }
@@ -897,18 +922,23 @@ def _generate_simple_admin_html(stats, projects_list, users_list, recent_comment
 
 
 @app.delete("/api/v1/admin/projects/{project_id}")
-async def delete_project_admin(project_id: str):
+async def delete_project_admin(
+    project_id: str,
+    db: Session = Depends(get_db)
+):
     """Удаление проекта через админ-панель"""
-    if project_id not in projects:
+    db_service = DatabaseService(db)
+    project = db_service.get_project(project_id)
+    if not project:
         raise HTTPException(status_code=404, detail="Project not found")
     
-    del projects[project_id]
-    if project_id in comments_by_project:
-        del comments_by_project[project_id]
-    if project_id in likes_by_project:
-        del likes_by_project[project_id]
-    if project_id in donations_by_project:
-        del donations_by_project[project_id]
+    # Удаляем проект (каскадное удаление комментариев, лайков, донатов через БД)
+    db_service.delete_project(project_id)
+    
+    # Инвалидируем кэш
+    if cache_service and cache_service.enabled:
+        cache_service.invalidate_projects()
+        cache_service.invalidate_project(project_id)
     
     await manager.broadcast({"type": "project_deleted", "project_id": project_id})
     return {"success": True, "message": "Project deleted"}
@@ -916,122 +946,192 @@ async def delete_project_admin(project_id: str):
 
 # ----------------------- Модерация проектов -----------------------
 @app.post("/api/v1/admin/projects/{project_id}/approve")
-async def approve_project(project_id: str):
+async def approve_project(
+    project_id: str,
+    db: Session = Depends(get_db)
+):
     """Одобрить проект (опубликовать)"""
-    project = projects.get(project_id)
-    if not project:
+    # Используем БД
+    db_service = DatabaseService(db)
+    db_project = db_service.approve_project(project_id)
+    
+    if not db_project:
         raise HTTPException(status_code=404, detail="Project not found")
     
-    # Обновляем статус проекта
-    project_dict = project.dict()
-    project_dict["is_published"] = True
-    project_dict["moderation_status"] = "approved"
-    project_dict["likes_count"] = len(likes_by_project.get(project_id, []))
-    project_dict["comments_count"] = len(comments_by_project.get(project_id, []))
-    project_dict["supporters_count"] = len(donations_by_project.get(project_id, []))
+    # Инвалидируем кэш Redis
+    if cache_service and cache_service.enabled:
+        cache_service.invalidate_projects()
+        cache_service.invalidate_project(project_id)
     
+    # Преобразуем в Pydantic модель
+    project_dict = {
+        "id": db_project.id,
+        "title": db_project.title,
+        "description": db_project.description,
+        "goal": db_project.goal,
+        "current": db_project.current,
+        "created_at": db_project.created_at,
+        "category": db_project.category,
+        "video_url": db_project.video_url,
+        "image_urls": db_project.image_urls or [],
+        "creator_id": db_project.creator_id,
+        "creator_name": db_project.creator_name,
+        "creator_avatar": db_project.creator_avatar,
+        "likes_count": db_project.likes_count,
+        "comments_count": db_project.comments_count,
+        "supporters_count": db_project.supporters_count,
+        "is_published": db_project.is_published,
+        "moderation_status": db_project.moderation_status
+    }
     updated_project = Project(**project_dict)
-    projects[project_id] = updated_project
     
     await manager.broadcast({"type": "project_approved", "project_id": project_id})
     return {"success": True, "message": "Project approved", "project": updated_project.dict()}
 
 
 @app.post("/api/v1/admin/projects/{project_id}/reject")
-async def reject_project(project_id: str, reason: Optional[str] = Query(None)):
+async def reject_project(
+    project_id: str,
+    reason: Optional[str] = Query(None),
+    db: Session = Depends(get_db)
+):
     """Отклонить проект"""
-    project = projects.get(project_id)
-    if not project:
+    # Используем БД
+    db_service = DatabaseService(db)
+    db_project = db_service.reject_project(project_id, reason)
+    
+    if not db_project:
         raise HTTPException(status_code=404, detail="Project not found")
     
-    # Обновляем статус проекта
-    project_dict = project.dict()
-    project_dict["is_published"] = False
-    project_dict["moderation_status"] = "rejected"
-    project_dict["likes_count"] = len(likes_by_project.get(project_id, []))
-    project_dict["comments_count"] = len(comments_by_project.get(project_id, []))
-    project_dict["supporters_count"] = len(donations_by_project.get(project_id, []))
+    # Инвалидируем кэш Redis
+    if cache_service and cache_service.enabled:
+        cache_service.invalidate_projects()
+        cache_service.invalidate_project(project_id)
     
+    # Преобразуем в Pydantic модель
+    project_dict = {
+        "id": db_project.id,
+        "title": db_project.title,
+        "description": db_project.description,
+        "goal": db_project.goal,
+        "current": db_project.current,
+        "created_at": db_project.created_at,
+        "category": db_project.category,
+        "video_url": db_project.video_url,
+        "image_urls": db_project.image_urls or [],
+        "creator_id": db_project.creator_id,
+        "creator_name": db_project.creator_name,
+        "creator_avatar": db_project.creator_avatar,
+        "likes_count": db_project.likes_count,
+        "comments_count": db_project.comments_count,
+        "supporters_count": db_project.supporters_count,
+        "is_published": db_project.is_published,
+        "moderation_status": db_project.moderation_status
+    }
     updated_project = Project(**project_dict)
-    projects[project_id] = updated_project
     
     await manager.broadcast({"type": "project_rejected", "project_id": project_id, "reason": reason})
     return {"success": True, "message": "Project rejected", "reason": reason, "project": updated_project.dict()}
 
 
 @app.get("/api/v1/admin/projects/pending", response_model=List[Project])
-async def get_pending_projects():
+async def get_pending_projects(
+    db: Session = Depends(get_db)
+):
     """Получить список проектов на модерации"""
+    # Используем БД
+    db_service = DatabaseService(db)
+    db_projects = db_service.get_pending_projects()
     result = []
-    for project in projects.values():
-        status = getattr(project, 'moderation_status', 'pending')
-        if status == 'pending':
-            project_dict = project.dict()
-            if 'is_published' not in project_dict:
-                project_dict['is_published'] = False
-            if 'moderation_status' not in project_dict:
-                project_dict['moderation_status'] = 'pending'
-            project_dict["likes_count"] = len(likes_by_project.get(project.id, []))
-            project_dict["comments_count"] = len(comments_by_project.get(project.id, []))
-            project_dict["supporters_count"] = len(donations_by_project.get(project.id, []))
-            result.append(Project(**project_dict))
+    for p in db_projects:
+        project_dict = {
+            "id": p.id,
+            "title": p.title,
+            "description": p.description,
+            "goal": p.goal,
+            "current": p.current,
+            "created_at": p.created_at,
+            "category": p.category,
+            "video_url": p.video_url,
+            "image_urls": p.image_urls or [],
+            "creator_id": p.creator_id,
+            "creator_name": p.creator_name,
+            "creator_avatar": p.creator_avatar,
+            "likes_count": p.likes_count,
+            "comments_count": p.comments_count,
+            "supporters_count": p.supporters_count,
+            "is_published": p.is_published,
+            "moderation_status": p.moderation_status
+        }
+        result.append(Project(**project_dict))
     return result
 
 
 @app.patch("/api/v1/admin/projects/{project_id}")
-async def update_project_admin(project_id: str, updates: dict):
+async def update_project_admin(
+    project_id: str,
+    updates: dict,
+    db: Session = Depends(get_db)
+):
     """Редактировать проект через админ-панель"""
-    project = projects.get(project_id)
-    if not project:
+    db_service = DatabaseService(db)
+    
+    # Обновляем проект в БД
+    db_project = db_service.update_project(project_id, updates)
+    if not db_project:
         raise HTTPException(status_code=404, detail="Project not found")
     
-    # Обновляем поля проекта
-    project_dict = project.dict()
-    for key, value in updates.items():
-        if key in project_dict:
-            project_dict[key] = value
-    
-    # Обновляем статус модерации если изменили status
-    if 'status' in updates:
-        status = updates['status']
-        if status == 'approved':
-            project_dict['is_published'] = True
-            project_dict['moderation_status'] = 'approved'
-        elif status == 'rejected':
-            project_dict['is_published'] = False
-            project_dict['moderation_status'] = 'rejected'
-        elif status == 'pending':
-            project_dict['is_published'] = False
-            project_dict['moderation_status'] = 'pending'
-    
-    project_dict["likes_count"] = len(likes_by_project.get(project_id, []))
-    project_dict["comments_count"] = len(comments_by_project.get(project_id, []))
-    project_dict["supporters_count"] = len(donations_by_project.get(project_id, []))
-    
+    # Преобразуем в Pydantic модель
+    project_dict = {
+        "id": db_project.id,
+        "title": db_project.title,
+        "description": db_project.description,
+        "goal": db_project.goal,
+        "current": db_project.current,
+        "created_at": db_project.created_at,
+        "category": db_project.category,
+        "video_url": db_project.video_url,
+        "image_urls": db_project.image_urls or [],
+        "creator_id": db_project.creator_id,
+        "creator_name": db_project.creator_name,
+        "creator_avatar": db_project.creator_avatar,
+        "likes_count": db_project.likes_count,
+        "comments_count": db_project.comments_count,
+        "supporters_count": db_project.supporters_count,
+        "is_published": db_project.is_published,
+        "moderation_status": db_project.moderation_status
+    }
     updated_project = Project(**project_dict)
-    projects[project_id] = updated_project
+    
+    # Инвалидируем кэш
+    if cache_service and cache_service.enabled:
+        cache_service.invalidate_projects()
+        cache_service.invalidate_project(project_id)
     
     await manager.broadcast({"type": "project_updated", "project_id": project_id})
     return {"success": True, "message": "Project updated", "project": updated_project.dict()}
 
 
 @app.delete("/api/v1/admin/comments/{comment_id}")
-async def delete_comment_admin(comment_id: str, project_id: str = Query(...)):
+async def delete_comment_admin(
+    comment_id: str,
+    project_id: str = Query(...),
+    db: Session = Depends(get_db)
+):
     """Удалить комментарий через админ-панель"""
-    if project_id not in comments_by_project:
+    db_service = DatabaseService(db)
+    
+    # Проверяем существование проекта
+    project = db_service.get_project(project_id)
+    if not project:
         raise HTTPException(status_code=404, detail="Project not found")
     
-    comments_list = comments_by_project[project_id]
-    comment_to_delete = None
-    for comment in comments_list:
-        if comment.id == comment_id:
-            comment_to_delete = comment
-            break
+    # Удаляем комментарий
+    db_service.delete_comment(comment_id, project_id)
     
-    if not comment_to_delete:
-        raise HTTPException(status_code=404, detail="Comment not found")
-    
-    comments_list.remove(comment_to_delete)
+    # Инвалидируем кэш
+    if cache_service and cache_service.enabled:
+        cache_service.invalidate_comments(project_id)
     
     await manager.broadcast({"type": "comment_deleted", "project_id": project_id, "comment_id": comment_id})
     return {"success": True, "message": "Comment deleted"}
@@ -1039,8 +1139,11 @@ async def delete_comment_admin(comment_id: str, project_id: str = Query(...)):
 
 # ----------------------- Root -----------------------
 @app.get("/")
-async def root():
-    return {"status": "ok", "projects": len(projects)}
+async def root(db: Session = Depends(get_db)):
+    """Healthcheck endpoint"""
+    db_service = DatabaseService(db)
+    total_projects = len(db_service.get_all_projects())
+    return {"status": "ok", "projects": total_projects}
 
 
 @app.get("/health")

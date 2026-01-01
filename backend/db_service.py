@@ -81,6 +81,10 @@ class DatabaseService:
             ProjectDB.moderation_status == "pending"
         ).order_by(ProjectDB.created_at.desc()).all()
     
+    def get_all_projects(self) -> List[ProjectDB]:
+        """Получить все проекты (для админ-панели)"""
+        return self.db.query(ProjectDB).order_by(ProjectDB.created_at.desc()).all()
+    
     def create_project(self, project_data: dict) -> ProjectDB:
         """Создать новый проект"""
         project = ProjectDB(
