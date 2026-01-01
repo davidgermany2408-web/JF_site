@@ -204,6 +204,7 @@ sentry_sdk.capture_message("Важное событие", level="warning")
 - [ ] Мониторинг настроен в Railway
 
 
+
 ## ✅ Реализовано
 
 ### Логирование
@@ -406,4 +407,5 @@ sentry_sdk.capture_message("Важное событие", level="warning")
 - [ ] Sentry DSN установлен (опционально)
 - [ ] Health check работает
 - [ ] Мониторинг настроен в Railway
+
 

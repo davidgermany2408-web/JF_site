@@ -234,4 +234,3 @@ local.properties
 *.key
 secrets/
 .secrets
-

@@ -26,6 +26,7 @@ def downgrade() -> None:
     ${downgrades if downgrades else "pass"}
 
 
+
 Revision ID: ${up_revision}
 Revises: ${down_revision | comma,n}
 Create Date: ${create_date}
@@ -50,4 +51,5 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     ${downgrades if downgrades else "pass"}
+
 

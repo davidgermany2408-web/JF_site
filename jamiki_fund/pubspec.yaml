@@ -41,7 +41,7 @@ dependencies:
   # Notifications
   firebase_core: ^2.24.2
   firebase_messaging: ^14.7.9
-  flutter_local_notifications: ^16.3.0
+  flutter_local_notifications: ^17.0.0
   
   # Utilities
   package_info_plus: ^8.0.0
@@ -52,6 +52,9 @@ dependencies:
   
   # Environment Variables
   flutter_dotenv: ^5.1.0
+  
+  # QR Code
+  qr_flutter: ^4.1.0
 
 dev_dependencies:
   flutter_test:

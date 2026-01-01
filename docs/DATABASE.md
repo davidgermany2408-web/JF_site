@@ -315,6 +315,7 @@ DB_MAX_OVERFLOW=40
 - [Railway PostgreSQL Backups](https://docs.railway.app/databases/postgresql#backups)
 
 
+
 ## Обзор
 
 Проект использует:
@@ -628,4 +629,5 @@ DB_MAX_OVERFLOW=40
 - [Alembic Documentation](https://alembic.sqlalchemy.org/)
 - [SQLAlchemy Connection Pooling](https://docs.sqlalchemy.org/en/14/core/pooling.html)
 - [Railway PostgreSQL Backups](https://docs.railway.app/databases/postgresql#backups)
+
 

@@ -185,6 +185,7 @@ Railway предоставляет:
 - [Railway Discord](https://discord.gg/railway)
 
 
+
 ## ⚡ Быстрый старт (5 минут)
 
 ### 1. Подготовьте код
@@ -368,4 +369,5 @@ Railway предоставляет:
 
 - [Railway Documentation](https://docs.railway.app)
 - [Railway Discord](https://discord.gg/railway)
+
 

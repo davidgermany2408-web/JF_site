@@ -175,6 +175,7 @@ from models_db import UserDB, ProjectDB, CommentDB, DonationDB, LikeDB, SessionD
 - [DATABASE.md](./DATABASE.md) - настройка базы данных
 
 
+
 ## Обзор
 
 Проект использует Alembic для управления миграциями базы данных.
@@ -348,4 +349,5 @@ from models_db import UserDB, ProjectDB, CommentDB, DonationDB, LikeDB, SessionD
 
 - [Alembic Documentation](https://alembic.sqlalchemy.org/)
 - [DATABASE.md](./DATABASE.md) - настройка базы данных
+
 

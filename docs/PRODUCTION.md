@@ -189,6 +189,7 @@ RATE_LIMIT_PER_HOUR=5000
 - [MONITORING.md](./MONITORING.md) - настройка мониторинга
 
 
+
 ## ✅ Что реализовано
 
 ### Безопасность
@@ -376,4 +377,5 @@ RATE_LIMIT_PER_HOUR=5000
 - [DEPLOY.md](./DEPLOY.md) - инструкция по деплою
 - [DATABASE.md](./DATABASE.md) - настройка базы данных
 - [MONITORING.md](./MONITORING.md) - настройка мониторинга
+
 
