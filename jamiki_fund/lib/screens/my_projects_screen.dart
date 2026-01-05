@@ -18,6 +18,10 @@ class _MyProjectsScreenState extends State<MyProjectsScreen> {
   @override
   void initState() {
     super.initState();
+    _loadMyProjects();
+  }
+
+  void _loadMyProjects() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final authProvider = context.read<AuthProvider>();
       if (authProvider.isAuthenticated && authProvider.token != null) {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
+import '../providers/project_provider.dart';
 import '../theme/app_theme.dart';
 import 'feed_screen.dart';
 import 'search_screen.dart';
@@ -17,7 +18,7 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
-  final GlobalKey<_FeedScreenState> _feedScreenKey = GlobalKey<_FeedScreenState>();
+  final GlobalKey<FeedScreenState> _feedScreenKey = GlobalKey<FeedScreenState>();
 
   final List<Widget> _screens = [];
 

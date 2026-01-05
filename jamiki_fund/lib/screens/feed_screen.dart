@@ -18,10 +18,10 @@ class FeedScreen extends StatefulWidget {
   const FeedScreen({super.key});
 
   @override
-  State<FeedScreen> createState() => _FeedScreenState();
+  State<FeedScreen> createState() => FeedScreenState();
 }
 
-class _FeedScreenState extends State<FeedScreen> {
+class FeedScreenState extends State<FeedScreen> {
   final PageController _pageController = PageController();
   int _currentIndex = 0;
   final Map<int, GlobalKey<_ReelItemState>> _reelKeys = {};
@@ -200,7 +200,8 @@ class _FeedScreenState extends State<FeedScreen> {
                 ),
               ),
             ],
-          );
+          ),
+        );
         },
         ),
       ),
@@ -214,6 +215,7 @@ class _ReelItem extends StatefulWidget {
   final bool isCurrent;
 
   const _ReelItem({
+    super.key,
     required this.project,
     required this.index,
     required this.isCurrent,
@@ -332,8 +334,15 @@ class _ReelItemState extends State<_ReelItem> {
     }
   }
   
+  void _pauseVideo() {
+    if (_videoPlayerController != null && _videoPlayerController!.value.isInitialized) {
+      _videoPlayerController!.pause();
+    }
+  }
+
   @override
   void dispose() {
+    _videoPlayerController?.pause();
     _videoPlayerController?.dispose();
     super.dispose();
   }
