@@ -1,35 +1,36 @@
-# Dockerfile для FastAPI backend
+# Используем официальный Python образ
 FROM python:3.11-slim
 
-# Установка системных зависимостей
-RUN apt-get update && apt-get install -y \
-    gcc \
-    && rm -rf /var/lib/apt/lists/*
-
-# Создание рабочей директории
+# Устанавливаем рабочую директорию
 WORKDIR /app
 
-# Копирование зависимостей
+# Устанавливаем системные зависимости для PostgreSQL и других библиотек
+RUN apt-get update && apt-get install -y \
+    gcc \
+    postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
+
+# Копируем файл зависимостей из backend
 COPY backend/requirements.txt .
 
-# Установка Python зависимостей
-RUN pip install --no-cache-dir -r requirements.txt
+# Устанавливаем Python зависимости
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements.txt
 
-# Копирование кода приложения
+# Копируем весь код приложения из backend
 COPY backend/ .
 
-# Создание директории для загрузок
+# Делаем entrypoint скрипт исполняемым
+RUN chmod +x entrypoint.sh
+
+# Создаем директорию для uploads (если нужно)
 RUN mkdir -p uploads/images uploads/videos
 
-# Копирование и настройка скрипта запуска
-COPY backend/start.sh .
-RUN chmod +x start.sh
-
-# Создание директории для шаблонов (для админ-панели)
-RUN mkdir -p templates
-
-# Открытие порта
+# Открываем порт
 EXPOSE 8000
 
-# Команда запуска
-CMD ["./start.sh"]
+# Переменная окружения для порта
+ENV PORT=8000
+
+# Используем entrypoint скрипт
+ENTRYPOINT ["./entrypoint.sh"]
