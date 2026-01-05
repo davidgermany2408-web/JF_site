@@ -1,0 +1,136 @@
+import 'package:dio/dio.dart';
+import 'dart:io';
+import '../config/env.dart';
+import '../models/project.dart';
+import '../utils/api_error_helper.dart';
+
+class ProjectService {
+  final Dio _dio = Dio(BaseOptions(baseUrl: Env.apiBaseUrl));
+
+  Future<List<Project>> getProjects({int skip = 0, int limit = 100}) async {
+    try {
+      final response = await _dio.get(
+        '/api/v1/projects',
+        queryParameters: {'skip': skip, 'limit': limit},
+      );
+      final List<dynamic> data = response.data as List<dynamic>;
+      return data.map((json) => Project.fromJson(json as Map<String, dynamic>)).toList();
+    } catch (e) {
+      throw Exception(ApiErrorHelper.getErrorMessage(e));
+    }
+  }
+
+  Future<Project> getProject(String projectId) async {
+    try {
+      final response = await _dio.get('/api/v1/projects/$projectId');
+      return Project.fromJson(response.data as Map<String, dynamic>);
+    } catch (e) {
+      throw Exception(ApiErrorHelper.getErrorMessage(e));
+    }
+  }
+
+  Future<String> uploadImage(File imageFile) async {
+    try {
+      final formData = FormData.fromMap({
+        'file': await MultipartFile.fromFile(
+          imageFile.path,
+          filename: imageFile.path.split('/').last,
+        ),
+      });
+
+      final response = await _dio.post(
+        '/api/v1/upload/image',
+        data: formData,
+        options: Options(
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+        ),
+      );
+      final url = response.data['url'] as String;
+      // Ensure the URL is absolute if it's relative
+      if (url.startsWith('/uploads')) {
+        return '${Env.apiBaseUrl}$url';
+      }
+      return url;
+    } catch (e) {
+      throw Exception(ApiErrorHelper.getErrorMessage(e));
+    }
+  }
+
+  Future<String> uploadVideo(File videoFile) async {
+    try {
+      final formData = FormData.fromMap({
+        'file': await MultipartFile.fromFile(
+          videoFile.path,
+          filename: videoFile.path.split('/').last,
+        ),
+      });
+
+      final response = await _dio.post(
+        '/api/v1/upload/video',
+        data: formData,
+        options: Options(
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+        ),
+      );
+      final url = response.data['url'] as String;
+      // Ensure the URL is absolute if it's relative
+      if (url.startsWith('/uploads')) {
+        return '${Env.apiBaseUrl}$url';
+      }
+      return url;
+    } catch (e) {
+      throw Exception(ApiErrorHelper.getErrorMessage(e));
+    }
+  }
+
+  Future<Project> createProject(Map<String, dynamic> projectData) async {
+    try {
+      final response = await _dio.post(
+        '/api/v1/projects',
+        data: projectData,
+      );
+      return Project.fromJson(response.data as Map<String, dynamic>);
+    } catch (e) {
+      throw Exception(ApiErrorHelper.getErrorMessage(e));
+    }
+  }
+
+  Future<List<Project>> getMyProjects(String token) async {
+    try {
+      final response = await _dio.get(
+        '/api/v1/projects/mine',
+        queryParameters: {'token': token},
+      );
+      final List<dynamic> data = response.data as List<dynamic>;
+      return data.map((json) => Project.fromJson(json as Map<String, dynamic>)).toList();
+    } catch (e) {
+      throw Exception(ApiErrorHelper.getErrorMessage(e));
+    }
+  }
+
+  Future<void> likeProject(String projectId, String userId) async {
+    try {
+      await _dio.post(
+        '/api/v1/projects/$projectId/like',
+        queryParameters: {'user_id': userId},
+      );
+    } catch (e) {
+      throw Exception(ApiErrorHelper.getErrorMessage(e));
+    }
+  }
+
+  Future<void> unlikeProject(String projectId, String userId) async {
+    try {
+      await _dio.delete(
+        '/api/v1/projects/$projectId/like',
+        queryParameters: {'user_id': userId},
+      );
+    } catch (e) {
+      throw Exception(ApiErrorHelper.getErrorMessage(e));
+    }
+  }
+}

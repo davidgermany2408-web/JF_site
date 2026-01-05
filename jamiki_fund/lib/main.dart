@@ -1,0 +1,54 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'config/env.dart';
+import 'screens/welcome_screen.dart';
+import 'screens/main_screen.dart';
+import 'theme/app_theme.dart';
+import 'providers/auth_provider.dart';
+import 'providers/project_provider.dart';
+import 'providers/user_provider.dart';
+import 'providers/comment_provider.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  
+  // Загрузка переменных окружения
+  await Env.load();
+  
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) => ProjectProvider()),
+        ChangeNotifierProvider(create: (_) => UserProvider()),
+        ChangeNotifierProvider(create: (_) => CommentProvider()),
+      ],
+      child: MaterialApp(
+        title: 'JamikiFund',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: ThemeMode.system,
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: const [
+          Locale('ru', ''),
+          Locale('en', ''),
+          Locale('uz', ''),
+        ],
+        home: const WelcomeScreen(),
+      ),
+    );
+  }
+}

@@ -1,54 +1,27 @@
-"""
-Настройка подключения к базе данных
-"""
-from sqlalchemy import create_engine, text
-from sqlalchemy.orm import sessionmaker, Session
-from sqlalchemy.pool import StaticPool
-from config import DATABASE_URL, DB_POOL_SIZE, DB_MAX_OVERFLOW, DB_POOL_RECYCLE, DB_POOL_TIMEOUT
-from models_db import Base
+"""Настройка базы данных"""
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker, declarative_base
+from config import DATABASE_URL
 import logging
 
 logger = logging.getLogger(__name__)
 
-# Настройка engine
+# Создание движка БД
 if DATABASE_URL.startswith("sqlite"):
-    # SQLite для разработки
     engine = create_engine(
         DATABASE_URL,
         connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
         echo=False
     )
 else:
-    # PostgreSQL для production
-    engine = create_engine(
-        DATABASE_URL,
-        pool_size=DB_POOL_SIZE,
-        max_overflow=DB_MAX_OVERFLOW,
-        pool_recycle=DB_POOL_RECYCLE,
-        pool_pre_ping=True,
-        echo=False
-    )
+    engine = create_engine(DATABASE_URL, echo=False)
 
-# Создаем сессию
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-
-def init_db():
-    """Инициализация базы данных (создание таблиц)"""
-    try:
-        # Для PostgreSQL: создаем таблицы, если их нет, или обновляем структуру
-        # ВАЖНО: create_all не обновляет существующие таблицы
-        # Для обновления существующих таблиц нужно использовать миграции Alembic
-        Base.metadata.create_all(bind=engine, checkfirst=True)
-        logger.info("✅ База данных инициализирована")
-    except Exception as e:
-        logger.error(f"❌ Ошибка инициализации БД: {e}")
-        # Не прерываем запуск, возможно таблицы уже созданы
-        # Для обновления структуры используйте миграции Alembic
+Base = declarative_base()
 
 
-def get_db() -> Session:
+def get_db():
     """Dependency для получения сессии БД"""
     db = SessionLocal()
     try:
@@ -57,11 +30,45 @@ def get_db() -> Session:
         db.close()
 
 
-def check_db_connection(db: Session) -> bool:
+def check_db_connection(db):
     """Проверка подключения к БД"""
     try:
-        db.execute(text("SELECT 1"))
+        db.execute("SELECT 1")
         return True
     except Exception as e:
-        logger.error(f"❌ Ошибка подключения к БД: {e}")
+        logger.error(f"Database connection check failed: {e}")
         return False
+
+
+def init_db():
+    """Инициализация БД (создание таблиц)"""
+    try:
+        Base.metadata.create_all(bind=engine)
+        
+        # Добавляем недостающие колонки для существующих таблиц
+        if DATABASE_URL.startswith("sqlite"):
+            try:
+                conn = engine.raw_connection()
+                cursor = conn.cursor()
+                try:
+                    # Проверяем существует ли таблица projects
+                    cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='projects'")
+                    if cursor.fetchone():
+                        # Проверяем и добавляем колонку deadline если её нет
+                        cursor.execute("PRAGMA table_info(projects)")
+                        cols = [row[1] for row in cursor.fetchall()]
+                        if 'deadline' not in cols:
+                            cursor.execute("ALTER TABLE projects ADD COLUMN deadline DATETIME")
+                            conn.commit()
+                            logger.info("Added deadline column to projects table")
+                except Exception as e:
+                    logger.warning(f"Could not add deadline column: {e}")
+                finally:
+                    conn.close()
+            except Exception as e:
+                logger.warning(f"Could not check/add deadline column: {e}")
+        
+        logger.info("Database tables created successfully")
+    except Exception as e:
+        logger.error(f"Failed to create database tables: {e}")
+        raise

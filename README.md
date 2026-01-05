@@ -1,227 +1,207 @@
-# JamikiFund - Платформа краудфандинга
+# JamikiFund
 
-Полнофункциональная платформа для краудфандинга с FastAPI backend и Flutter мобильным приложением.
+Платформа краудфандинга с backend на FastAPI и mobile приложением на Flutter.
 
-## 🚀 Технологии
-
-- **Backend**: FastAPI (Python 3.11)
-- **Frontend**: Flutter (Dart)
-- **База данных**: PostgreSQL (production), SQLite (development)
-- **Кэширование**: Redis
-- **Deployment**: Docker, Railway.app
-- **Миграции**: Alembic
-
-## 📁 Структура проекта
+## Структура проекта
 
 ```
 JAMIKIFUND/
-├── backend/              # FastAPI backend
-│   ├── main.py          # Основной файл приложения
-│   ├── requirements.txt # Python зависимости
-│   ├── templates/       # HTML шаблоны (админ-панель)
-│   └── uploads/         # Загруженные файлы (изображения, видео)
-├── jamiki_fund/         # Flutter приложение
-│   ├── lib/             # Исходный код Dart
-│   ├── assets/          # Ресурсы (изображения, иконки)
-│   └── pubspec.yaml     # Flutter зависимости
-├── Dockerfile           # Docker образ для деплоя
-├── docker-compose.yml   # Docker Compose конфигурация
-├── railway.toml         # Конфигурация Railway.app
-└── docs/                # Документация
-    ├── DEPLOY.md        # Инструкция по деплою
-    ├── PRODUCTION.md    # Production настройки
-    ├── DATABASE.md      # Настройка базы данных
-    ├── MIGRATIONS.md    # Работа с миграциями
-    └── MONITORING.md    # Мониторинг и логирование
+├── backend/                 # FastAPI backend
+│   ├── alembic/            # Миграции БД
+│   ├── templates/          # HTML шаблоны (админ-панель)
+│   ├── uploads/            # Загруженные файлы
+│   ├── main.py             # Основной файл приложения
+│   ├── config.py           # Конфигурация
+│   ├── database.py         # Настройка БД
+│   ├── models_db.py        # SQLAlchemy модели
+│   ├── db_service.py       # Сервис работы с БД
+│   ├── cache_service.py    # Redis сервис
+│   ├── utils.py            # Утилиты
+│   ├── schemas.py          # Pydantic схемы
+│   ├── requirements.txt    # Python зависимости
+│   ├── alembic.ini         # Конфигурация Alembic
+│   └── start.sh            # Скрипт запуска
+├── jamiki_fund/            # Flutter приложение
+│   ├── lib/
+│   │   ├── config/         # Конфигурация
+│   │   ├── models/         # Модели данных
+│   │   ├── services/       # Сервисы (API, БД, WebSocket)
+│   │   ├── providers/      # State management (Provider)
+│   │   ├── screens/        # Экраны приложения
+│   │   ├── widgets/        # Переиспользуемые виджеты
+│   │   ├── theme/          # Тема приложения
+│   │   └── utils/          # Утилиты
+│   ├── assets/             # Ресурсы
+│   └── pubspec.yaml        # Flutter зависимости
+├── Dockerfile              # Docker образ
+├── railway.toml            # Railway конфигурация
+└── README.md               # Документация
 ```
 
-## 🛠️ Установка и запуск
+## Технологический стек
 
-### Backend (FastAPI)
+### Backend
+- FastAPI 0.95.2
+- Python 3.11
+- SQLAlchemy 2.0.20 + Alembic 1.11.1
+- PostgreSQL / SQLite
+- Redis 5.0.1
+- JWT аутентификация
+- WebSocket
 
-#### 1. Клонирование и настройка
+### Frontend
+- Flutter SDK ^3.5.0
+- Provider для state management
+- Dio для HTTP запросов
+- SQLite для локального хранилища
+- Firebase Cloud Messaging для уведомлений
 
+## Установка и запуск
+
+### Backend
+
+1. Создайте виртуальное окружение:
 ```bash
-# Клонируйте репозиторий
-git clone <repository-url>
-cd JAMIKIFUND
-
-# Создайте виртуальное окружение
 cd backend
 python -m venv venv
-venv\Scripts\activate  # Windows
-# или
 source venv/bin/activate  # Linux/Mac
+# или
+venv\Scripts\activate  # Windows
+```
 
-# Установите зависимости
+2. Установите зависимости:
+```bash
 pip install -r requirements.txt
 ```
 
-#### 2. Настройка переменных окружения
-
-```bash
-# Скопируйте пример файла
-cp .env.example .env
-
-# Отредактируйте .env и укажите:
-# - DATABASE_URL (для локальной разработки можно использовать SQLite)
-# - JWT_SECRET_KEY (сгенерируйте безопасный ключ)
-# - Другие необходимые переменные
+3. Создайте файл `.env` в директории `backend/`:
+```env
+DATABASE_URL=sqlite:///./jamikifund.db
+REDIS_URL=redis://localhost:6379/0
+JWT_SECRET_KEY=your-secret-key-change-in-production
+JWT_ALGORITHM=HS256
+JWT_EXPIRATION_HOURS=24
+ALLOWED_ORIGINS=http://localhost:3000,http://localhost:8000
+ENVIRONMENT=development
+DEBUG=false
+USE_MIGRATIONS=false
 ```
 
-#### 3. Инициализация базы данных
-
+4. Запустите приложение:
 ```bash
-# Примените миграции
-alembic upgrade head
-
-# Или для первого запуска создайте миграцию:
-alembic revision --autogenerate -m "Initial migration"
-alembic upgrade head
+uvicorn main:app --reload
 ```
 
-#### 4. Запуск сервера
-
+Или используйте скрипт:
 ```bash
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
+./start.sh
 ```
 
-Backend будет доступен по адресу: http://localhost:8000
-- API документация: http://localhost:8000/docs
-- Админ-панель: http://localhost:8000/admin
+### Flutter App
 
-### Flutter приложение
+1. Установите Flutter SDK (если еще не установлен)
 
+2. Перейдите в директорию приложения:
 ```bash
 cd jamiki_fund
+```
+
+3. Установите зависимости:
+```bash
 flutter pub get
+```
+
+4. Создайте файл `.env` в директории `jamiki_fund/`:
+```env
+API_BASE_URL=http://localhost:8000
+WS_BASE_URL=ws://localhost:8000
+```
+
+5. Запустите приложение:
+```bash
 flutter run
 ```
 
-## 🐳 Docker
+## API Endpoints
 
-### Локальное тестирование
+### Проекты
+- `GET /api/v1/projects` - Список опубликованных проектов
+- `GET /api/v1/projects/{project_id}` - Проект по ID
+- `POST /api/v1/projects` - Создать проект
+- `GET /api/v1/projects/mine?user_id={id}` - Проекты пользователя
 
-```powershell
-# Сборка образа
-docker build -t jamiki-fund-backend .
+### Аутентификация
+- `POST /api/v1/auth/register` - Регистрация
+- `POST /api/v1/auth/login` - Вход
+- `GET /api/v1/auth/session?token={token}` - Проверка сессии
+- `POST /api/v1/auth/logout` - Выход
 
-# Запуск контейнера
-docker run -p 8000:8000 jamiki-fund-backend
-```
+### Пользователи
+- `GET /api/v1/users/profile?token={token}` - Профиль
+- `GET /api/v1/users` - Список пользователей
 
-### Docker Compose
+### Комментарии
+- `GET /api/v1/comments/{project_id}` - Комментарии проекта
+- `POST /api/v1/comments` - Добавить комментарий
+
+### Лайки
+- `POST /api/v1/projects/{project_id}/like?user_id={id}` - Лайкнуть
+- `DELETE /api/v1/projects/{project_id}/like?user_id={id}` - Убрать лайк
+
+### Донаты
+- `POST /api/v1/projects/{project_id}/support` - Поддержать проект
+
+### Загрузка файлов
+- `POST /api/v1/upload/image` - Загрузить изображение
+- `POST /api/v1/upload/video` - Загрузить видео
+
+### WebSocket
+- `WS /ws/updates` - Real-time обновления
+
+### Админ-панель
+- `GET /admin` - HTML админ-панель
+- `DELETE /api/v1/admin/projects/{project_id}` - Удалить проект
+
+### Системные
+- `GET /` - Root endpoint
+- `GET /health` - Health check
+
+## Миграции БД
+
+Для применения миграций Alembic:
 
 ```bash
-docker-compose up -d
-```
-
-## ☁️ Деплой на Railway
-
-Подробные инструкции в папке `docs/`:
-- [docs/DEPLOY.md](docs/DEPLOY.md) - инструкция по деплою
-- [docs/PRODUCTION.md](docs/PRODUCTION.md) - production настройки
-- [docs/DATABASE.md](docs/DATABASE.md) - настройка базы данных
-- [docs/MIGRATIONS.md](docs/MIGRATIONS.md) - работа с миграциями
-- [docs/MONITORING.md](docs/MONITORING.md) - мониторинг и логирование
-
-Быстрый старт:
-1. Создайте проект на [railway.app](https://railway.app)
-2. Добавьте PostgreSQL и Redis сервисы
-3. Подключите GitHub репозиторий
-4. Установите переменные окружения (см. `.env.example`)
-5. Railway автоматически обнаружит Dockerfile и начнет деплой
-
-## 🧪 Тестирование
-
-```bash
-# Запуск тестов
 cd backend
-pytest
-
-# С покрытием
-pytest --cov=. --cov-report=html
+alembic upgrade head
 ```
 
-## 📝 Документация
+Для создания новой миграции:
 
-- **API документация**: Доступна автоматически на `/docs` (Swagger UI)
-- **Альтернативная документация**: `/redoc` (ReDoc)
-- **Документация проекта**: См. папку [docs/](docs/)
-  - [DEPLOY.md](docs/DEPLOY.md) - инструкция по деплою на Railway
-  - [PRODUCTION.md](docs/PRODUCTION.md) - production настройки и чеклист
-  - [DATABASE.md](docs/DATABASE.md) - настройка PostgreSQL, SQLite, Redis
-  - [MIGRATIONS.md](docs/MIGRATIONS.md) - работа с миграциями Alembic
-  - [MONITORING.md](docs/MONITORING.md) - мониторинг, логирование, Sentry
+```bash
+alembic revision --autogenerate -m "описание миграции"
+```
 
-## 📝 Основные функции
+## Docker
 
-- ✅ Регистрация и аутентификация пользователей
-- ✅ Создание и управление проектами
-- ✅ Загрузка изображений и видео
-- ✅ Система комментариев
-- ✅ Система донатов
-- ✅ Админ-панель с модерацией
-- ✅ Уведомления
-- ✅ Поиск проектов
-- ✅ Избранное
-- ✅ Профиль пользователя
+Для сборки Docker образа:
 
-## 🔐 Безопасность
+```bash
+docker build -t jamikifund-backend .
+```
 
-- ✅ JWT токены для аутентификации (с expiration time)
-- ✅ Refresh tokens
-- ✅ Хеширование паролей (bcrypt)
-- ✅ Защита админ-эндпоинтов
-- ✅ Валидация данных (Pydantic)
-- ✅ Input sanitization (HTML/text)
-- ✅ Валидация файлов (тип, размер, MIME type)
-- ✅ CORS настройки
-- ✅ Rate limiting
-- ✅ Security headers
-- ✅ Error tracking (Sentry)
+Для запуска:
 
-## 📊 Мониторинг и Логирование
+```bash
+docker run -p 8000:8000 -e DATABASE_URL=sqlite:///./jamikifund.db jamikifund-backend
+```
 
-- ✅ Структурированное логирование с ротацией
-- ✅ Health check endpoint
-- ✅ Error tracking (Sentry)
-- ✅ Логирование в файлы
+## Deployment на Railway
 
-## 🗄️ База данных
+1. Подключите репозиторий к Railway
+2. Настройте переменные окружения в Railway
+3. Railway автоматически обнаружит `railway.toml` и `Dockerfile`
+4. Приложение будет развернуто автоматически
 
-- ✅ PostgreSQL для production
-- ✅ SQLite для локальной разработки
-- ✅ Миграции Alembic
-- ✅ Автоматические бэкапы
-- ✅ Оптимизированный connection pool
-- ✅ Составные индексы для производительности
+## Лицензия
 
-## 📱 Поддерживаемые платформы
-
-- Android
-- iOS (в разработке)
-- Web (в разработке)
-
-## 🤝 Вклад в проект
-
-1. Fork репозитория
-2. Создайте ветку для новой функции (`git checkout -b feature/AmazingFeature`)
-3. Commit изменения (`git commit -m 'Add some AmazingFeature'`)
-4. Push в ветку (`git push origin feature/AmazingFeature`)
-5. Откройте Pull Request
-
-## 📄 Лицензия
-
-Этот проект находится под лицензией MIT.
-
-## 👨‍💻 Автор
-
-JamikiFund Team
-
-## 🔗 Полезные ссылки
-
-- [FastAPI документация](https://fastapi.tiangolo.com/)
-- [Flutter документация](https://flutter.dev/docs)
-- [Railway.app](https://railway.app)
-
+MIT
