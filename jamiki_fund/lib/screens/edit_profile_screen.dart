@@ -261,13 +261,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               const SizedBox(height: 32),
               TextFormField(
                 controller: _nameController,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Имя',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
+                  helperText: 'Максимум 50 символов',
+                  counterText: '${_nameController.text.length}/50',
                 ),
+                maxLength: 50,
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
                     return 'Введите имя';
+                  }
+                  if (value.length > 50) {
+                    return 'Имя не должно превышать 50 символов';
                   }
                   return null;
                 },
@@ -276,11 +282,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               TextFormField(
                 controller: _bioController,
                 maxLines: 4,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'О себе',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                   hintText: 'Расскажите о себе',
+                  helperText: 'Максимум 500 символов',
+                  counterText: '${_bioController.text.length}/500',
                 ),
+                maxLength: 500,
+                validator: (value) {
+                  if (value != null && value.length > 500) {
+                    return 'Описание не должно превышать 500 символов';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 16),
               TextFormField(

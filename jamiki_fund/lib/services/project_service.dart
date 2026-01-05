@@ -104,9 +104,16 @@ class ProjectService {
       final response = await _dio.get(
         '/api/v1/projects/mine',
         queryParameters: {'token': token},
+        options: Options(
+          validateStatus: (status) => status! < 500,
+        ),
       );
-      final List<dynamic> data = response.data as List<dynamic>;
-      return data.map((json) => Project.fromJson(json as Map<String, dynamic>)).toList();
+      if (response.statusCode == 200) {
+        final List<dynamic> data = response.data as List<dynamic>;
+        return data.map((json) => Project.fromJson(json as Map<String, dynamic>)).toList();
+      } else {
+        throw Exception('Ошибка загрузки проектов: ${response.statusCode}');
+      }
     } catch (e) {
       throw Exception(ApiErrorHelper.getErrorMessage(e));
     }
@@ -129,6 +136,43 @@ class ProjectService {
         '/api/v1/projects/$projectId/like',
         queryParameters: {'user_id': userId},
       );
+    } catch (e) {
+      throw Exception(ApiErrorHelper.getErrorMessage(e));
+    }
+  }
+
+  Future<bool> toggleFavorite(String projectId, String token) async {
+    try {
+      final response = await _dio.post(
+        '/api/v1/projects/$projectId/favorite',
+        queryParameters: {'token': token},
+      );
+      return response.data['is_favorite'] as bool;
+    } catch (e) {
+      throw Exception(ApiErrorHelper.getErrorMessage(e));
+    }
+  }
+
+  Future<bool> isFavorite(String projectId, String token) async {
+    try {
+      final response = await _dio.get(
+        '/api/v1/projects/$projectId/favorite',
+        queryParameters: {'token': token},
+      );
+      return response.data['is_favorite'] as bool;
+    } catch (e) {
+      throw Exception(ApiErrorHelper.getErrorMessage(e));
+    }
+  }
+
+  Future<List<Project>> getFavorites(String token) async {
+    try {
+      final response = await _dio.get(
+        '/api/v1/favorites',
+        queryParameters: {'token': token},
+      );
+      final List<dynamic> data = response.data as List<dynamic>;
+      return data.map((json) => Project.fromJson(json as Map<String, dynamic>)).toList();
     } catch (e) {
       throw Exception(ApiErrorHelper.getErrorMessage(e));
     }

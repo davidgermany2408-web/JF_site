@@ -7,6 +7,7 @@ import '../widgets/loading_animation.dart';
 import 'login_screen.dart';
 import 'edit_profile_screen.dart';
 import 'my_projects_screen.dart';
+import 'favorites_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -108,16 +109,65 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 if (user.email.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                Text(
-                  user.email,
-                    style: TextStyle(color: Colors.grey[600]),
-                  ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.email, size: 16, color: Colors.grey[600]),
+                    const SizedBox(width: 8),
+                    Text(
+                      user.email,
+                      style: TextStyle(color: Colors.grey[600]),
+                    ),
+                  ],
+                ),
                 ],
                 if (user.phone != null && user.phone!.isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  Text(
-                    user.phone!,
-                    style: TextStyle(color: Colors.grey[600]),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.phone, size: 16, color: Colors.grey[600]),
+                      const SizedBox(width: 8),
+                      Text(
+                        user.phone!,
+                        style: TextStyle(color: Colors.grey[600]),
+                      ),
+                    ],
+                  ),
+                ],
+                if (user.bio != null && user.bio!.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 24),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.grey[100],
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.grey[300]!),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.info_outline, size: 18, color: Colors.grey[700]),
+                            const SizedBox(width: 8),
+                            const Text(
+                              'О себе',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          user.bio!,
+                          style: TextStyle(color: Colors.grey[800]),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
                 const SizedBox(height: 32),
@@ -145,28 +195,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     );
                   },
                 ),
-                if (user.bio != null && user.bio!.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'О себе',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(user.bio!),
-                          ],
+                ListTile(
+                  leading: const Icon(Icons.favorite),
+                  title: const Text('Избранное'),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const FavoritesScreen(),
                       ),
-                      ),
-                    ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 32),
                 ElevatedButton(

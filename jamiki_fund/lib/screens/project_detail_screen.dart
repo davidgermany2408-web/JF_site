@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../providers/project_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/comment_provider.dart';
+import '../providers/favorite_provider.dart';
 import '../models/project.dart';
 import '../config/env.dart';
 import 'donation_screen.dart';
@@ -96,42 +97,64 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                           if (!authProvider.isAuthenticated) {
                             return const SizedBox.shrink();
                           }
-                          return Row(
-                            children: [
-                              Expanded(
-                                child: ElevatedButton.icon(
-                                  onPressed: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) => CommentsScreen(
-                                          projectId: project.id,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                  icon: const Icon(Icons.comment),
-                                  label: const Text('Комментарии'),
-                                ),
+                          return SafeArea(
+                            top: false,
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                bottom: MediaQuery.of(context).padding.bottom > 0 
+                                    ? MediaQuery.of(context).padding.bottom 
+                                    : 16,
                               ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: ElevatedButton.icon(
-                                  onPressed: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) => DonationScreen(
-                                          projectId: project.id,
-                                        ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: ElevatedButton.icon(
+                                      onPressed: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) => CommentsScreen(
+                                              projectId: project.id,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      icon: const Icon(Icons.comment),
+                                      label: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: const Text('Комментарии'),
                                       ),
-                                    );
-                                  },
-                                  icon: const Icon(Icons.favorite),
-                                  label: const Text('Поддержать'),
-                                ),
+                                      style: ElevatedButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(vertical: 12),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: ElevatedButton.icon(
+                                      onPressed: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) => DonationScreen(
+                                              projectId: project.id,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      icon: const Icon(Icons.favorite),
+                                      label: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: const Text('Поддержать'),
+                                      ),
+                                      style: ElevatedButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(vertical: 12),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           );
                         },
                       ),
@@ -147,33 +170,135 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   }
 }
 
-class _ProjectAppBar extends StatelessWidget {
+class _ProjectAppBar extends StatefulWidget {
   final Project project;
 
   const _ProjectAppBar({required this.project});
 
   @override
+  State<_ProjectAppBar> createState() => _ProjectAppBarState();
+}
+
+class _ProjectAppBarState extends State<_ProjectAppBar> {
+  bool _isFavorite = false;
+  bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkFavorite();
+  }
+
+  Future<void> _checkFavorite() async {
+    final authProvider = context.read<AuthProvider>();
+    final favoriteProvider = context.read<FavoriteProvider>();
+    
+    if (authProvider.isAuthenticated && authProvider.token != null) {
+      if (favoriteProvider.isFavorite(widget.project.id)) {
+        setState(() {
+          _isFavorite = true;
+        });
+      } else {
+        // Проверяем на сервере
+        try {
+          final isFavorite = await favoriteProvider.checkFavorite(
+            widget.project.id,
+            authProvider.token!,
+          );
+          setState(() {
+            _isFavorite = favoriteProvider.isFavorite(widget.project.id);
+          });
+        } catch (e) {
+          // Игнорируем ошибки
+        }
+      }
+    }
+  }
+
+  Future<void> _toggleFavorite() async {
+    final authProvider = context.read<AuthProvider>();
+    final favoriteProvider = context.read<FavoriteProvider>();
+    
+    if (!authProvider.isAuthenticated || authProvider.token == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Необходима авторизация')),
+      );
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final isFavorite = await favoriteProvider.toggleFavorite(
+        widget.project.id,
+        authProvider.token!,
+      );
+      setState(() {
+        _isFavorite = isFavorite;
+      });
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(isFavorite ? 'Добавлено в избранное' : 'Удалено из избранного'),
+          duration: const Duration(seconds: 1),
+        ),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Ошибка: $e')),
+      );
+    } finally {
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return SliverAppBar(
-      expandedHeight: 300,
-      pinned: true,
-      flexibleSpace: FlexibleSpaceBar(
-        background: project.imageUrls != null && project.imageUrls!.isNotEmpty
-            ? CachedNetworkImage(
-                imageUrl: project.imageUrls!.first.startsWith('http')
-                    ? project.imageUrls!.first
-                    : '${Env.apiBaseUrl}${project.imageUrls!.first.startsWith('/') ? '' : '/'}${project.imageUrls!.first}',
-                fit: BoxFit.cover,
-                placeholder: (context, url) => const Center(
-                  child: CircularProgressIndicator(),
-                ),
-                errorWidget: (context, url, error) => const Icon(Icons.error),
-              )
-            : Container(
-                color: Colors.grey[300],
-                child: const Icon(Icons.image, size: 100),
-              ),
-      ),
+    return Consumer<AuthProvider>(
+      builder: (context, authProvider, child) {
+        return SliverAppBar(
+          expandedHeight: 300,
+          pinned: true,
+          actions: authProvider.isAuthenticated
+              ? [
+                  IconButton(
+                    icon: _isLoading
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(
+                            _isFavorite ? Icons.favorite : Icons.favorite_border,
+                            color: _isFavorite ? Colors.red : Colors.white,
+                          ),
+                    onPressed: _isLoading ? null : _toggleFavorite,
+                  ),
+                ]
+              : null,
+          flexibleSpace: FlexibleSpaceBar(
+            background: widget.project.imageUrls != null && widget.project.imageUrls!.isNotEmpty
+                ? CachedNetworkImage(
+                    imageUrl: widget.project.imageUrls!.first.startsWith('http')
+                        ? widget.project.imageUrls!.first
+                        : '${Env.apiBaseUrl}${widget.project.imageUrls!.first.startsWith('/') ? '' : '/'}${widget.project.imageUrls!.first}',
+                    fit: BoxFit.cover,
+                    placeholder: (context, url) => const Center(
+                      child: CircularProgressIndicator(),
+                    ),
+                    errorWidget: (context, url, error) => const Icon(Icons.error),
+                  )
+                : Container(
+                    color: Colors.grey[300],
+                    child: const Icon(Icons.image, size: 100),
+                  ),
+          ),
+        );
+      },
     );
   }
 }

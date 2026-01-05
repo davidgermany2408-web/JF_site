@@ -118,9 +118,10 @@ class _DonationScreenState extends State<DonationScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Поддержать проект'),
-        backgroundColor: Colors.deepPurple,
+        backgroundColor: Colors.black,
         foregroundColor: Colors.white,
       ),
+      backgroundColor: Colors.black,
       body: _isLoading
           ? const Center(child: LoadingAnimation())
           : _project == null
@@ -128,16 +129,20 @@ class _DonationScreenState extends State<DonationScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.error_outline, size: 64, color: Colors.red),
+                      const Icon(Icons.error_outline, size: 64, color: Color(0xFF33F0FA)),
                       const SizedBox(height: 16),
                       Text(
                         _errorMessage ?? 'Проект не найден',
-                        style: const TextStyle(fontSize: 16),
+                        style: const TextStyle(fontSize: 16, color: Colors.white),
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 16),
                       ElevatedButton(
                         onPressed: _loadProject,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF33F0FA),
+                          foregroundColor: Colors.white,
+                        ),
                         child: const Text('Повторить'),
                       ),
                     ],
@@ -151,43 +156,101 @@ class _DonationScreenState extends State<DonationScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         // Информация о проекте
-                        Card(
-                          elevation: 4,
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _project!.title,
-                                  style: const TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Текущая сумма: ${_project!.current.toStringAsFixed(2)} ₽',
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    color: Colors.grey,
-                                  ),
-                                ),
-                                Text(
-                                  'Цель: ${_project!.goal.toStringAsFixed(2)} ₽',
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    color: Colors.grey,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                LinearProgressIndicator(
-                                  value: (_project!.current / _project!.goal).clamp(0.0, 1.0),
-                                  backgroundColor: Colors.grey[300],
-                                  valueColor: const AlwaysStoppedAnimation<Color>(Colors.deepPurple),
-                                ),
-                              ],
+                        Container(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF33F0FA), Color(0xFF003650)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
                             ),
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF33F0FA).withOpacity(0.3),
+                                blurRadius: 10,
+                                spreadRadius: 2,
+                              ),
+                            ],
+                          ),
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _project!.title,
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 16),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Текущая сумма',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.white70,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${_project!.current.toStringAsFixed(2)} ₽',
+                                        style: const TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      const Text(
+                                        'Цель',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.white70,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${_project!.goal.toStringAsFixed(2)} ₽',
+                                        style: const TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 16),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: LinearProgressIndicator(
+                                  value: (_project!.current / _project!.goal).clamp(0.0, 1.0),
+                                  backgroundColor: Colors.white.withOpacity(0.3),
+                                  valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+                                  minHeight: 8,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                '${((_project!.current / _project!.goal) * 100).clamp(0.0, 100.0).toStringAsFixed(1)}% собрано',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.white70,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 24),
@@ -198,13 +261,27 @@ class _DonationScreenState extends State<DonationScreen> {
                           decoration: InputDecoration(
                             labelText: 'Сумма доната (₽)',
                             hintText: 'Введите сумму',
-                            prefixIcon: const Icon(Icons.attach_money),
+                            prefixIcon: const Icon(Icons.attach_money, color: Color(0xFF33F0FA)),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFF33F0FA)),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFF33F0FA), width: 2),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFF33F0FA), width: 2),
                             ),
                             filled: true,
-                            fillColor: Colors.grey[100],
+                            fillColor: Colors.grey[900],
+                            helperText: 'Минимум: 1 ₽, Максимум: 1,000,000 ₽',
+                            helperStyle: const TextStyle(color: Colors.grey),
+                            labelStyle: const TextStyle(color: Colors.grey),
+                            hintStyle: const TextStyle(color: Colors.grey),
                           ),
+                          style: const TextStyle(color: Colors.white),
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
                           validator: (value) {
                             if (value == null || value.isEmpty) {
@@ -217,6 +294,9 @@ class _DonationScreenState extends State<DonationScreen> {
                             if (amount < 1) {
                               return 'Минимальная сумма: 1 ₽';
                             }
+                            if (amount > 1000000) {
+                              return 'Максимальная сумма: 1,000,000 ₽';
+                            }
                             return null;
                           },
                         ),
@@ -228,20 +308,41 @@ class _DonationScreenState extends State<DonationScreen> {
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
+                            color: Colors.white,
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 12),
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
                           children: [100, 500, 1000, 5000].map((amount) {
-                            return ActionChip(
-                              label: Text('${amount.toString()} ₽'),
-                              onPressed: () {
-                                _amountController.text = amount.toString();
+                            return InkWell(
+                              onTap: () {
+                                setState(() {
+                                  _amountController.text = amount.toString();
+                                });
                               },
-                              backgroundColor: Colors.deepPurple[50],
-                              labelStyle: const TextStyle(color: Colors.deepPurple),
+                              borderRadius: BorderRadius.circular(20),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [Color(0xFF33F0FA), Color(0xFF003650)],
+                                  ),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: const Color(0xFF33F0FA),
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Text(
+                                  '${amount.toString()} ₽',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
                             );
                           }).toList(),
                         ),
@@ -272,16 +373,31 @@ class _DonationScreenState extends State<DonationScreen> {
                         const SizedBox(height: 16),
 
                         // Кнопка отправки
-                        ElevatedButton(
-                          onPressed: _isSubmitting ? null : _submitDonation,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.deepPurple,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                        Container(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF33F0FA), Color(0xFF003650)],
                             ),
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF33F0FA).withOpacity(0.3),
+                                blurRadius: 10,
+                                spreadRadius: 2,
+                              ),
+                            ],
                           ),
+                          child: ElevatedButton(
+                            onPressed: _isSubmitting ? null : _submitDonation,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.transparent,
+                              shadowColor: Colors.transparent,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
                           child: _isSubmitting
                               ? const SizedBox(
                                   height: 20,
@@ -296,8 +412,9 @@ class _DonationScreenState extends State<DonationScreen> {
                                   style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
-                                  ),
                                 ),
+                              ),
+                          ),
                         ),
                         const SizedBox(height: 16),
 
@@ -305,18 +422,22 @@ class _DonationScreenState extends State<DonationScreen> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Colors.blue[50],
+                            color: const Color(0xFF33F0FA).withOpacity(0.1),
                             borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: const Color(0xFF33F0FA).withOpacity(0.3),
+                              width: 1,
+                            ),
                           ),
                           child: Row(
                             children: [
-                              Icon(Icons.info_outline, color: Colors.blue[700]),
+                              Icon(Icons.info_outline, color: const Color(0xFF33F0FA)),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   'Ваш донат поможет проекту достичь цели',
                                   style: TextStyle(
-                                    color: Colors.blue[900],
+                                    color: Colors.grey[300],
                                     fontSize: 12,
                                   ),
                                 ),

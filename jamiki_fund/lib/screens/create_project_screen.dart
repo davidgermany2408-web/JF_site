@@ -37,6 +37,17 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
     'environment',
   ];
 
+  final Map<String, String> _categoryLabels = {
+    'general': 'Общее',
+    'technology': 'Технологии',
+    'art': 'Искусство',
+    'music': 'Музыка',
+    'sports': 'Спорт',
+    'education': 'Образование',
+    'health': 'Здоровье',
+    'environment': 'Экология',
+  };
+
   @override
   void dispose() {
     _titleController.dispose();
@@ -220,13 +231,19 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
             children: [
               TextFormField(
                 controller: _titleController,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Название проекта',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
+                  helperText: 'Максимум 100 символов',
+                  counterText: '${_titleController.text.length}/100',
                 ),
+                maxLength: 100,
                 validator: (value) {
                   if (value == null || value.isEmpty) {
                     return 'Введите название';
+                  }
+                  if (value.length > 100) {
+                    return 'Название не должно превышать 100 символов';
                   }
                   return null;
                 },
@@ -235,13 +252,19 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
               TextFormField(
                 controller: _descriptionController,
                 maxLines: 5,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Описание',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
+                  helperText: 'Максимум 2000 символов',
+                  counterText: '${_descriptionController.text.length}/2000',
                 ),
+                maxLength: 2000,
                 validator: (value) {
                   if (value == null || value.isEmpty) {
                     return 'Введите описание';
+                  }
+                  if (value.length > 2000) {
+                    return 'Описание не должно превышать 2000 символов';
                   }
                   return null;
                 },
@@ -249,18 +272,26 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
               const SizedBox(height: 16),
               TextFormField(
                 controller: _goalController,
-                keyboardType: TextInputType.number,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: const InputDecoration(
                   labelText: 'Целевая сумма',
                   border: OutlineInputBorder(),
                   prefixText: '₽ ',
+                  helperText: 'Минимум: 100 ₽, Максимум: 10,000,000 ₽',
                 ),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
                     return 'Введите сумму';
                   }
-                  if (double.tryParse(value) == null || double.parse(value) <= 0) {
+                  final amount = double.tryParse(value.replaceAll(',', '.'));
+                  if (amount == null || amount <= 0) {
                     return 'Введите корректную сумму';
+                  }
+                  if (amount < 100) {
+                    return 'Минимальная сумма: 100 ₽';
+                  }
+                  if (amount > 10000000) {
+                    return 'Максимальная сумма: 10,000,000 ₽';
                   }
                   return null;
                 },
@@ -275,7 +306,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
                 items: _categories.map((category) {
                   return DropdownMenuItem(
                     value: category,
-                    child: Text(category),
+                    child: Text(_categoryLabels[category] ?? category),
                   );
                 }).toList(),
                 onChanged: (value) {

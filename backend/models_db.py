@@ -148,3 +148,18 @@ class MediaDB(Base):
         Index('idx_media_type', 'file_type'),
         Index('idx_media_content_type', 'content_type'),
     )
+
+
+class FavoriteDB(Base):
+    """Модель избранного проекта"""
+    __tablename__ = "favorites"
+    
+    id = Column(String, primary_key=True, default=generate_uuid, index=True)
+    user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
+    project_id = Column(String, ForeignKey("projects.id"), nullable=False, index=True)
+    created_at = Column(DateTime, default=func.now(), nullable=False, index=True)
+    
+    # Уникальный индекс для предотвращения дубликатов
+    __table_args__ = (
+        Index('idx_favorites_user_project', 'user_id', 'project_id', unique=True),
+    )

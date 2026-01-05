@@ -139,13 +139,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   const SizedBox(height: 32),
                   TextFormField(
                     controller: _nameController,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Имя',
-                      prefixIcon: Icon(Icons.person_outlined),
+                      prefixIcon: const Icon(Icons.person_outlined),
+                      helperText: 'Максимум 50 символов',
+                      counterText: '${_nameController.text.length}/50',
                     ),
+                    maxLength: 50,
                     validator: (value) {
                       if (value == null || value.isEmpty) {
                         return 'Введите имя';
+                      }
+                      if (value.length > 50) {
+                        return 'Имя не должно превышать 50 символов';
                       }
                       return null;
                     },
@@ -192,6 +198,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       }
                       if (value.length < 6) {
                         return 'Пароль должен быть не менее 6 символов';
+                      }
+                      if (value.length > 100) {
+                        return 'Пароль не должен превышать 100 символов';
                       }
                       return null;
                     },

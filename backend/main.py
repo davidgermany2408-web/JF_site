@@ -12,7 +12,7 @@ from datetime import datetime
 
 from config import ALLOWED_ORIGINS, ENVIRONMENT
 from database import get_db, init_db, check_db_connection
-from models_db import ProjectDB, UserDB, CommentDB, DonationDB, LikeDB, SessionDB, MediaDB  # Импорт всех моделей для регистрации в Base.metadata
+from models_db import ProjectDB, UserDB, CommentDB, DonationDB, LikeDB, SessionDB, MediaDB, FavoriteDB  # Импорт всех моделей для регистрации в Base.metadata
 from schemas import (
     UserRegister, UserLogin, UserResponse, UserUpdate,
     ProjectCreate, ProjectResponse, ProjectModerate, ProjectPublish,
@@ -123,13 +123,25 @@ async def login(login_data: UserLogin, db: Session = Depends(get_db)):
     
     # Создание сессии
     from datetime import timedelta
-    expires_at = datetime.utcnow() + timedelta(hours=24)
+    expires_at = datetime.utcnow() + timedelta(days=30)  # Увеличиваем срок действия до 30 дней
     session_data = {
         "token": token,
         "user_id": user.id,
         "expires_at": expires_at
     }
     DatabaseService.create_session(db, session_data)
+    
+    # Кэшируем сессию в Redis
+    cache_service = await get_cache_service()
+    import json
+    await cache_service.set(
+        f"session:{token}",
+        json.dumps({
+            "user_id": user.id,
+            "expires_at": expires_at.isoformat()
+        }),
+        ttl=int((expires_at - datetime.utcnow()).total_seconds())
+    )
     
     return {
         "token": token,
@@ -141,11 +153,51 @@ async def login(login_data: UserLogin, db: Session = Depends(get_db)):
 @app.get("/api/v1/auth/session")
 async def get_session(token: str = Query(...), db: Session = Depends(get_db)):
     """Проверка сессии"""
-    session = DatabaseService.get_session(db, token)
+    # Сначала проверяем Redis кэш
+    cache_service = await get_cache_service()
+    cached_session = await cache_service.get(f"session:{token}")
+    
+    if cached_session:
+        # Сессия в кэше, обновляем активность
+        session = DatabaseService.get_session(db, token)
+        if session:
+            # Обновляем last_activity
+            session.last_activity = datetime.utcnow()
+            db.commit()
+            # Обновляем кэш
+            import json
+            await cache_service.set(
+                f"session:{token}",
+                json.dumps({
+                    "user_id": session.user_id,
+                    "expires_at": session.expires_at.isoformat()
+                }),
+                ttl=int((session.expires_at - datetime.utcnow()).total_seconds())
+            )
+    else:
+        # Сессия не в кэше, проверяем БД
+        session = DatabaseService.get_session(db, token)
+        if session:
+            # Сохраняем в кэш
+            import json
+            await cache_service.set(
+                f"session:{token}",
+                json.dumps({
+                    "user_id": session.user_id,
+                    "expires_at": session.expires_at.isoformat()
+                }),
+                ttl=int((session.expires_at - datetime.utcnow()).total_seconds())
+            )
+            # Обновляем активность
+            session.last_activity = datetime.utcnow()
+            db.commit()
+    
     if not session:
         raise HTTPException(status_code=401, detail="Session not found")
     
     if session.expires_at < datetime.utcnow():
+        # Удаляем из кэша
+        await cache_service.delete(f"session:{token}")
         raise HTTPException(status_code=401, detail="Session expired")
     
     user = DatabaseService.get_user_by_id(db, session.user_id)
@@ -163,6 +215,9 @@ async def get_session(token: str = Query(...), db: Session = Depends(get_db)):
 async def logout(token: str = Query(...), db: Session = Depends(get_db)):
     """Выход пользователя"""
     DatabaseService.delete_session(db, token)
+    # Удаляем из Redis кэша
+    cache_service = await get_cache_service()
+    await cache_service.delete(f"session:{token}")
     return {"message": "Logged out successfully"}
 
 
@@ -450,6 +505,53 @@ async def unlike_project(project_id: str, user_id: str = Query(...), db: Session
     await cache_service.delete(f"project:{project_id}")
     
     return {"liked": False, "message": "Like removed"}
+
+
+# ==================== Избранное ====================
+
+@app.post("/api/v1/projects/{project_id}/favorite")
+async def toggle_favorite(project_id: str, token: str = Query(...), db: Session = Depends(get_db)):
+    """Добавить/удалить проект из избранного"""
+    session = DatabaseService.get_session(db, token)
+    if not session:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    
+    project = DatabaseService.get_project_by_id(db, project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    
+    is_favorite = DatabaseService.toggle_favorite(db, project_id, session.user_id)
+    
+    # Инвалидация кэша проекта
+    cache_service = await get_cache_service()
+    await cache_service.delete(f"project:{project_id}")
+    
+    return {
+        "is_favorite": is_favorite,
+        "message": "Added to favorites" if is_favorite else "Removed from favorites"
+    }
+
+
+@app.get("/api/v1/projects/{project_id}/favorite")
+async def check_favorite(project_id: str, token: str = Query(...), db: Session = Depends(get_db)):
+    """Проверить, находится ли проект в избранном"""
+    session = DatabaseService.get_session(db, token)
+    if not session:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    
+    is_favorite = DatabaseService.is_favorite(db, project_id, session.user_id)
+    return {"is_favorite": is_favorite}
+
+
+@app.get("/api/v1/favorites", response_model=List[ProjectResponse])
+async def get_favorites(token: str = Query(...), db: Session = Depends(get_db)):
+    """Получить избранные проекты пользователя"""
+    session = DatabaseService.get_session(db, token)
+    if not session:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    
+    projects = DatabaseService.get_favorite_projects(db, session.user_id)
+    return [ProjectResponse.from_orm(p) for p in projects]
 
 
 # ==================== Донаты ====================

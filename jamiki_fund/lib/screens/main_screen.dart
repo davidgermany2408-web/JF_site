@@ -52,12 +52,39 @@ class _MainScreenState extends State<MainScreen> {
           });
         }
 
-        return Scaffold(
-          body: IndexedStack(
-            index: _currentIndex,
-            children: _screens,
-          ),
-          bottomNavigationBar: SafeArea(
+        return PopScope(
+          canPop: false, // Предотвращаем выход из приложения при нажатии кнопки назад
+          onPopInvoked: (didPop) async {
+            if (didPop) return;
+            // Показываем диалог подтверждения выхода
+            final shouldExit = await showDialog<bool>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: const Text('Выход из приложения'),
+                content: const Text('Вы действительно хотите выйти из приложения?'),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(false),
+                    child: const Text('Отмена'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(true),
+                    child: const Text('Выйти'),
+                  ),
+                ],
+              ),
+            );
+            if (shouldExit == true && context.mounted) {
+              // Выходим из приложения только если пользователь подтвердил
+              // НЕ выходим из аккаунта!
+            }
+          },
+          child: Scaffold(
+            body: IndexedStack(
+              index: _currentIndex,
+              children: _screens,
+            ),
+            bottomNavigationBar: SafeArea(
             top: false,
             child: Container(
               decoration: BoxDecoration(
@@ -91,26 +118,27 @@ class _MainScreenState extends State<MainScreen> {
                   BottomNavigationBarItem(
                     icon: Icon(Icons.home_outlined),
                     activeIcon: Icon(Icons.home),
-                    label: 'Лента',
+                    label: '',
                   ),
                   BottomNavigationBarItem(
                     icon: Icon(Icons.search_outlined),
                     activeIcon: Icon(Icons.search),
-                    label: 'Поиск',
+                    label: '',
                   ),
                   BottomNavigationBarItem(
                     icon: Icon(Icons.add_circle_outline),
                     activeIcon: Icon(Icons.add_circle),
-                    label: 'Создать',
+                    label: '',
                   ),
                   BottomNavigationBarItem(
                     icon: Icon(Icons.person_outline),
                     activeIcon: Icon(Icons.person),
-                    label: 'Профиль',
+                    label: '',
                   ),
                 ],
               ),
             ),
+          ),
           ),
         );
       },

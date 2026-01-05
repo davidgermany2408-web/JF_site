@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func, and_, or_
 from typing import List, Optional
 from datetime import datetime
-from models_db import UserDB, ProjectDB, CommentDB, DonationDB, LikeDB, SessionDB
+from models_db import UserDB, ProjectDB, CommentDB, DonationDB, LikeDB, SessionDB, FavoriteDB
 import logging
 
 logger = logging.getLogger(__name__)
@@ -164,9 +164,14 @@ class DatabaseService:
         return donation
     
     @staticmethod
-    def get_session(db: Session, token: str) -> Optional[SessionDB]:
+    def get_session(db: Session, token: str, update_activity: bool = False) -> Optional[SessionDB]:
         """Получить сессию по токену"""
-        return db.query(SessionDB).filter(SessionDB.token == token).first()
+        session = db.query(SessionDB).filter(SessionDB.token == token).first()
+        if session and update_activity:
+            # Обновляем last_activity при каждом обращении
+            session.last_activity = datetime.utcnow()
+            db.commit()
+        return session
     
     @staticmethod
     def create_session(db: Session, session_data: dict) -> SessionDB:
@@ -210,3 +215,43 @@ class DatabaseService:
             "total_amount": db.query(func.sum(DonationDB.amount)).filter(DonationDB.status == "succeeded").scalar() or 0.0
         }
         return stats
+    
+    @staticmethod
+    def toggle_favorite(db: Session, project_id: str, user_id: str) -> bool:
+        """Переключить избранное (вернуть True если добавлен, False если удален)"""
+        favorite = db.query(FavoriteDB).filter(
+            FavoriteDB.project_id == project_id,
+            FavoriteDB.user_id == user_id
+        ).first()
+        
+        if favorite:
+            db.delete(favorite)
+            db.commit()
+            return False
+        else:
+            favorite = FavoriteDB(project_id=project_id, user_id=user_id)
+            db.add(favorite)
+            db.commit()
+            return True
+    
+    @staticmethod
+    def is_favorite(db: Session, project_id: str, user_id: str) -> bool:
+        """Проверить, находится ли проект в избранном"""
+        favorite = db.query(FavoriteDB).filter(
+            FavoriteDB.project_id == project_id,
+            FavoriteDB.user_id == user_id
+        ).first()
+        return favorite is not None
+    
+    @staticmethod
+    def get_favorite_projects(db: Session, user_id: str) -> List[ProjectDB]:
+        """Получить избранные проекты пользователя"""
+        favorites = db.query(FavoriteDB).filter(FavoriteDB.user_id == user_id).all()
+        project_ids = [f.project_id for f in favorites]
+        if not project_ids:
+            return []
+        return db.query(ProjectDB).filter(
+            ProjectDB.id.in_(project_ids),
+            ProjectDB.is_published == True,
+            ProjectDB.moderation_status == "approved"
+        ).order_by(FavoriteDB.created_at.desc()).all()

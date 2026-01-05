@@ -5,6 +5,7 @@ import 'package:video_player/video_player.dart';
 import '../providers/project_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/comment_provider.dart';
+import '../providers/favorite_provider.dart';
 import '../models/project.dart';
 import 'project_detail_screen.dart';
 import 'profile_screen.dart';

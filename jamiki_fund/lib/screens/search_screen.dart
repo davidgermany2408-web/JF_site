@@ -32,17 +32,6 @@ class _SearchScreenState extends State<SearchScreen> {
     'environment',
   ];
 
-  final List<Map<String, String>> _sortOptions = [
-    {'value': 'newest', 'label': 'Новые', 'icon': 'newest'},
-    {'value': 'oldest', 'label': 'Старые', 'icon': 'oldest'},
-    {'value': 'popular', 'label': 'Популярные', 'icon': 'popular'},
-    {'value': 'goal_high', 'label': 'Высокая цель', 'icon': 'goal_high'},
-    {'value': 'goal_low', 'label': 'Низкая цель', 'icon': 'goal_low'},
-    {'value': 'progress_high', 'label': 'Больше собрано', 'icon': 'progress'},
-    {'value': 'deadline', 'label': 'По дедлайну', 'icon': 'deadline'},
-    {'value': 'supporters', 'label': 'Больше поддержавших', 'icon': 'supporters'},
-  ];
-
   final Map<String, String> _categoryLabels = {
     'all': 'Все',
     'general': 'Общее',
@@ -54,6 +43,17 @@ class _SearchScreenState extends State<SearchScreen> {
     'health': 'Здоровье',
     'environment': 'Экология',
   };
+
+  final List<Map<String, String>> _sortOptions = [
+    {'value': 'newest', 'label': 'Новые', 'icon': 'newest'},
+    {'value': 'oldest', 'label': 'Старые', 'icon': 'oldest'},
+    {'value': 'popular', 'label': 'Популярные', 'icon': 'popular'},
+    {'value': 'goal_high', 'label': 'Высокая цель', 'icon': 'goal_high'},
+    {'value': 'goal_low', 'label': 'Низкая цель', 'icon': 'goal_low'},
+    {'value': 'progress_high', 'label': 'Больше собрано', 'icon': 'progress'},
+    {'value': 'deadline', 'label': 'По дедлайну', 'icon': 'deadline'},
+    {'value': 'supporters', 'label': 'Больше поддержавших', 'icon': 'supporters'},
+  ];
 
   bool _showFilters = false;
 
@@ -230,23 +230,45 @@ class _SearchScreenState extends State<SearchScreen> {
               // Панель фильтров
               if (_showFilters)
                 Container(
-                  color: Colors.grey[100],
-                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Colors.grey[900]!,
+                        Colors.grey[800]!,
+                      ],
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.3),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Категории
-                      const Text(
-                        'Категория:',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black87,
-                        ),
+                      Row(
+                        children: [
+                          Icon(Icons.category, color: const Color(0xFF33F0FA), size: 20),
+                          const SizedBox(width: 8),
+                          const Text(
+                            'Категория:',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 12),
                       SizedBox(
-                        height: 40,
+                        height: 42,
                         child: ListView.builder(
                           scrollDirection: Axis.horizontal,
                           itemCount: _categories.length,
@@ -255,38 +277,61 @@ class _SearchScreenState extends State<SearchScreen> {
                             final isSelected = _selectedCategory == category;
                             return Padding(
                               padding: const EdgeInsets.only(right: 8),
-                              child: FilterChip(
-                                label: Text(_categoryLabels[category] ?? category),
-                                selected: isSelected,
-                                onSelected: (selected) {
+                              child: InkWell(
+                                onTap: () {
                                   setState(() {
                                     _selectedCategory = category;
                                   });
                                 },
-                                selectedColor: Colors.deepPurple[100],
-                                checkmarkColor: Colors.deepPurple,
-                                labelStyle: TextStyle(
-                                  color: isSelected ? Colors.deepPurple : Colors.black87,
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                borderRadius: BorderRadius.circular(20),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    gradient: isSelected
+                                        ? const LinearGradient(
+                                            colors: [Color(0xFF33F0FA), Color(0xFF003650)],
+                                          )
+                                        : null,
+                                    color: isSelected ? null : Colors.grey[700],
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: isSelected ? const Color(0xFF33F0FA) : Colors.grey[600]!,
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    _categoryLabels[category] ?? category,
+                                    style: TextStyle(
+                                      color: isSelected ? Colors.white : Colors.grey[300],
+                                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                      fontSize: 13,
+                                    ),
+                                  ),
                                 ),
                               ),
                             );
                           },
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 20),
                       // Сортировка
-                      const Text(
-                        'Сортировка:',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black87,
-                        ),
+                      Row(
+                        children: [
+                          Icon(Icons.sort, color: const Color(0xFF33F0FA), size: 20),
+                          const SizedBox(width: 8),
+                          const Text(
+                            'Сортировка:',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 12),
                       SizedBox(
-                        height: 40,
+                        height: 42,
                         child: ListView.builder(
                           scrollDirection: Axis.horizontal,
                           itemCount: _sortOptions.length,
@@ -295,37 +340,78 @@ class _SearchScreenState extends State<SearchScreen> {
                             final isSelected = _sortBy == option['value'];
                             return Padding(
                               padding: const EdgeInsets.only(right: 8),
-                              child: FilterChip(
-                                avatar: Icon(
-                                  _getSortIcon(option['icon']!),
-                                  size: 18,
-                                  color: isSelected ? Colors.deepPurple : Colors.grey,
-                                ),
-                                label: Text(option['label']!),
-                                selected: isSelected,
-                                onSelected: (selected) {
+                              child: InkWell(
+                                onTap: () {
                                   setState(() {
                                     _sortBy = option['value']!;
                                   });
                                 },
-                                selectedColor: Colors.deepPurple[100],
-                                checkmarkColor: Colors.deepPurple,
-                                labelStyle: TextStyle(
-                                  color: isSelected ? Colors.deepPurple : Colors.black87,
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                borderRadius: BorderRadius.circular(20),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    gradient: isSelected
+                                        ? const LinearGradient(
+                                            colors: [Color(0xFF33F0FA), Color(0xFF003650)],
+                                          )
+                                        : null,
+                                    color: isSelected ? null : Colors.grey[700],
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: isSelected ? const Color(0xFF33F0FA) : Colors.grey[600]!,
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        _getSortIcon(option['icon']!),
+                                        size: 16,
+                                        color: isSelected ? Colors.white : Colors.grey[400],
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        option['label']!,
+                                        style: TextStyle(
+                                          color: isSelected ? Colors.white : Colors.grey[300],
+                                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             );
                           },
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 16),
                       // Статистика результатов
-                      Text(
-                        'Найдено: ${filteredProjects.length} ${_getProjectsWord(filteredProjects.length)}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey[600],
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withOpacity(0.3),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: const Color(0xFF33F0FA).withOpacity(0.3),
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.info_outline, color: const Color(0xFF33F0FA), size: 16),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Найдено: ${filteredProjects.length} ${_getProjectsWord(filteredProjects.length)}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey[300],
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
