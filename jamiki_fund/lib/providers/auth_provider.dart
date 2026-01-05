@@ -1,10 +1,19 @@
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models/user.dart';
 import '../services/auth_service.dart';
 
 class AuthProvider with ChangeNotifier {
   final AuthService _authService = AuthService();
+  final FlutterSecureStorage _secureStorage = const FlutterSecureStorage(
+    aOptions: AndroidOptions(
+      encryptedSharedPreferences: true,
+    ),
+    iOptions: IOSOptions(
+      accessibility: KeychainAccessibility.first_unlock_this_device,
+    ),
+  );
+  
   User? _user;
   String? _token;
   bool _isLoading = false;
@@ -24,19 +33,24 @@ class AuthProvider with ChangeNotifier {
   }
 
   Future<void> _loadToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    _token = prefs.getString('token');
-    if (_token != null) {
-      try {
-        final sessionData = await _authService.checkSession(_token!);
-        if (sessionData['user'] != null) {
-          _user = User.fromJson(sessionData['user'] as Map<String, dynamic>);
-          notifyListeners();
+    try {
+      _token = await _secureStorage.read(key: 'auth_token');
+      if (_token != null) {
+        try {
+          final sessionData = await _authService.checkSession(_token!);
+          if (sessionData['user'] != null) {
+            _user = User.fromJson(sessionData['user'] as Map<String, dynamic>);
+            notifyListeners();
+          }
+        } catch (e) {
+          // Если сессия недействительна, удаляем токен
+          _token = null;
+          await _secureStorage.delete(key: 'auth_token');
         }
-      } catch (e) {
-        _token = null;
-        await prefs.remove('token');
       }
+    } catch (e) {
+      // Ошибка чтения из secure storage
+      _token = null;
     }
   }
 
@@ -83,14 +97,8 @@ class AuthProvider with ChangeNotifier {
       }
 
       if (_token != null) {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('token', _token!);
-        
-        // Загружаем проекты пользователя после входа
-        // Используем Future.microtask чтобы не блокировать UI
-        Future.microtask(() {
-          // Это будет вызвано после того как виджеты обновятся
-        });
+        // Сохраняем токен в безопасное хранилище
+        await _secureStorage.write(key: 'auth_token', value: _token!);
       }
 
       notifyListeners();
@@ -109,11 +117,10 @@ class AuthProvider with ChangeNotifier {
       }
     }
 
+    // Удаляем токен из безопасного хранилища и из памяти
+    await _secureStorage.delete(key: 'auth_token');
     _token = null;
     _user = null;
-
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('token');
 
     notifyListeners();
   }

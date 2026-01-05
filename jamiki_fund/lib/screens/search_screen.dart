@@ -5,6 +5,7 @@ import '../providers/project_provider.dart';
 import '../providers/auth_provider.dart';
 import '../models/project.dart';
 import '../config/env.dart';
+import '../widgets/loading_animation.dart';
 import 'project_detail_screen.dart';
 
 class SearchScreen extends StatefulWidget {
@@ -140,7 +141,9 @@ class _SearchScreenState extends State<SearchScreen> {
         child: Consumer<ProjectProvider>(
         builder: (context, provider, child) {
           if (provider.isLoading && provider.projects.isEmpty) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(
+              child: LoadingAnimation(message: 'Загрузка проектов...'),
+            );
           }
 
           if (provider.error != null && provider.projects.isEmpty) {
@@ -253,7 +256,7 @@ class _ProjectGridCard extends StatelessWidget {
                                 ),
                               ),
                               child: const Center(
-                                child: CircularProgressIndicator(),
+                                child: LoadingAnimation(size: 30),
                               ),
                             ),
                             errorWidget: (context, url, error) => Container(

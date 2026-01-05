@@ -4,8 +4,10 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../providers/project_provider.dart';
 import '../providers/auth_provider.dart';
 import '../models/project.dart';
+import '../widgets/loading_animation.dart';
 import 'project_detail_screen.dart';
 import 'create_project_screen.dart';
+import '../theme/app_theme.dart';
 
 class MyProjectsScreen extends StatefulWidget {
   const MyProjectsScreen({super.key});
@@ -46,7 +48,9 @@ class _MyProjectsScreenState extends State<MyProjectsScreen> {
           }
 
           if (projectProvider.isLoading && projectProvider.myProjects.isEmpty) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(
+              child: LoadingAnimation(message: 'Загрузка проектов...'),
+            );
           }
 
           if (projectProvider.error != null && projectProvider.myProjects.isEmpty) {
@@ -202,7 +206,7 @@ class _MyProjectCard extends StatelessWidget {
                           ),
                         ),
                         child: const Center(
-                          child: CircularProgressIndicator(color: Colors.white),
+                          child: const LoadingAnimation(size: 30, color: Colors.white),
                         ),
                       ),
                       errorWidget: (context, url, error) => Container(

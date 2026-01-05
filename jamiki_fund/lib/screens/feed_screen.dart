@@ -62,7 +62,10 @@ class FeedScreenState extends State<FeedScreen> {
           builder: (context, provider, child) {
           if (provider.isLoading && provider.projects.isEmpty) {
             return const Center(
-              child: CircularProgressIndicator(color: Colors.white),
+              child: LoadingAnimation(
+                message: 'Загрузка проектов...',
+                color: Colors.white,
+              ),
             );
           }
 
@@ -275,9 +278,8 @@ class _ReelItemState extends State<_ReelItem> {
       return;
     }
     
-    final videoUrl = widget.project.videoUrl!.startsWith('http')
-        ? widget.project.videoUrl!
-        : '${Env.apiBaseUrl}${widget.project.videoUrl!.startsWith('/') ? '' : '/'}${widget.project.videoUrl!}';
+    // videoUrl уже нормализован в модели Project
+    final videoUrl = widget.project.videoUrl!;
     
     print('Initializing video player with URL: $videoUrl');
     
@@ -634,7 +636,7 @@ class _ReelItemState extends State<_ReelItem> {
                     ),
                   ),
                   child: const Center(
-                    child: CircularProgressIndicator(color: Colors.white),
+                    child: LoadingAnimation(size: 30, color: Colors.white),
                   ),
                 ),
                 errorWidget: (context, url, error) => Container(
@@ -658,16 +660,10 @@ class _ReelItemState extends State<_ReelItem> {
             Container(
               color: Colors.black54,
               child: const Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    CircularProgressIndicator(color: Colors.white),
-                    SizedBox(height: 16),
-                    Text(
-                      'Загрузка видео...',
-                      style: TextStyle(color: Colors.white, fontSize: 16),
-                    ),
-                  ],
+                child: LoadingAnimation(
+                  message: 'Загрузка видео...',
+                  color: Colors.white,
+                  size: 40,
                 ),
               ),
             ),
@@ -691,7 +687,7 @@ class _ReelItemState extends State<_ReelItem> {
         placeholder: (context, url) => Container(
           color: Colors.grey[900],
           child: const Center(
-            child: CircularProgressIndicator(color: Colors.white),
+            child: LoadingAnimation(size: 30, color: Colors.white),
           ),
         ),
         errorWidget: (context, url, error) => Container(

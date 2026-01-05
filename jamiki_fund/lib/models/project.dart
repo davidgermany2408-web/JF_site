@@ -1,3 +1,35 @@
+import '../config/env.dart';
+
+String _normalizeVideoUrl(String url) {
+  // Если URL уже полный (начинается с http), возвращаем как есть
+  if (url.startsWith('http://') || url.startsWith('https://')) {
+    return url;
+  }
+  
+  // Если URL начинается с /videos/, заменяем на /uploads/videos/
+  if (url.startsWith('/videos/')) {
+    return '${Env.apiBaseUrl}/uploads/videos/${url.split('/').last}';
+  }
+  
+  // Если URL начинается с /uploads/videos/, добавляем base URL
+  if (url.startsWith('/uploads/videos/')) {
+    return '${Env.apiBaseUrl}$url';
+  }
+  
+  // Если URL просто имя файла, добавляем полный путь
+  if (!url.contains('/')) {
+    return '${Env.apiBaseUrl}/uploads/videos/$url';
+  }
+  
+  // Если URL содержит /videos/ в середине, заменяем на /uploads/videos/
+  if (url.contains('/videos/')) {
+    return url.replaceAll('/videos/', '/uploads/videos/').replaceFirst(RegExp(r'^/'), '${Env.apiBaseUrl}/');
+  }
+  
+  // Иначе добавляем base URL
+  return '${Env.apiBaseUrl}${url.startsWith('/') ? '' : '/'}$url';
+}
+
 class Project {
   final String id;
   final String title;
@@ -50,7 +82,7 @@ class Project {
       current: (json['current'] as num).toDouble(),
       category: json['category'] as String,
       videoUrl: json['video_url'] != null && json['video_url'].toString().isNotEmpty 
-          ? json['video_url'] as String 
+          ? _normalizeVideoUrl(json['video_url'].toString())
           : null,
       imageUrls: json['image_urls'] != null 
           ? List<String>.from(json['image_urls'] as List) 

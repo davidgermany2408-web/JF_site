@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/user_provider.dart';
 import '../providers/project_provider.dart';
+import '../widgets/loading_animation.dart';
 import 'login_screen.dart';
 import 'edit_profile_screen.dart';
 import 'my_projects_screen.dart';
@@ -61,7 +62,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           final user = userProvider.currentUser ?? authProvider.user;
 
           if (user == null) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(
+              child: LoadingAnimation(message: 'Загрузка профиля...'),
+            );
           }
 
           return SingleChildScrollView(

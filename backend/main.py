@@ -283,15 +283,24 @@ async def get_project(project_id: str, db: Session = Depends(get_db)):
 @app.post("/api/v1/projects", response_model=ProjectResponse)
 async def create_project(project_data: ProjectCreate, db: Session = Depends(get_db)):
     """Создать новый проект (инвалидирует кэш)"""
-    project_dict = project_data.dict()
+    project_dict = project_data.dict(exclude_unset=True)
+    
+    # Убеждаемся что проект создается с правильным статусом
     project_dict["is_published"] = False
     project_dict["moderation_status"] = "pending"
     
+    # Логируем создание проекта для отладки
+    logger.info(f"Creating project with data: {project_dict}")
+    
     project = DatabaseService.create_project(db, project_dict)
+    
+    # Проверяем что проект создан правильно
+    logger.info(f"Project created: id={project.id}, moderation_status={project.moderation_status}, is_published={project.is_published}")
     
     # Инвалидация кэша
     cache_service = await get_cache_service()
     await cache_service.delete_pattern("projects:*")
+    await cache_service.delete_pattern("admin:*")  # Инвалидируем кэш админ-панели
     
     # WebSocket уведомление
     await broadcast_message({
@@ -354,6 +363,7 @@ async def moderate_project(
         cache_service = await get_cache_service()
         await cache_service.delete(f"project:{project_id}")
         await cache_service.delete_pattern("projects:list:*")
+        await cache_service.delete_pattern("admin:*")  # Инвалидируем кэш админ-панели
     except Exception as e:
         logger.warning(f"Cache invalidation failed: {e}")
     
@@ -383,6 +393,7 @@ async def publish_project(
     cache_service = await get_cache_service()
     await cache_service.delete(f"project:{project_id}")
     await cache_service.delete_pattern("projects:list:*")
+    await cache_service.delete_pattern("admin:*")  # Инвалидируем кэш админ-панели
     
     return ProjectResponse.from_orm(project)
 
@@ -633,10 +644,25 @@ async def admin_panel(
     status: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
-    """HTML админ-панель"""
+    """HTML админ-панель с кэшированием через Redis"""
     try:
-        stats = DatabaseService.get_stats(db)
-        projects = DatabaseService.get_all_projects(db, skip=0, limit=100, status=status)
+        cache_service = await get_cache_service()
+        
+        # Кэшируем статистику (TTL 60 секунд)
+        cache_key_stats = f"admin:stats:{status or 'all'}"
+        cached_stats = await cache_service.get(cache_key_stats)
+        
+        if cached_stats:
+            stats = json.loads(cached_stats)
+        else:
+            stats = DatabaseService.get_stats(db)
+            await cache_service.set(cache_key_stats, json.dumps(stats, default=str), ttl=60)
+        
+        # Получаем проекты из БД (кэширование проектов отключено для актуальности)
+        # Статистика кэшируется, но проекты всегда свежие для модерации
+        projects = DatabaseService.get_all_projects(db, skip=0, limit=1000, status=status)
+        
+        logger.info(f"Admin panel: Found {len(projects)} projects, status filter: {status}")
         
         return templates.TemplateResponse("admin.html", {
             "request": request,
@@ -660,6 +686,7 @@ async def delete_project_admin(project_id: str, db: Session = Depends(get_db)):
     cache_service = await get_cache_service()
     await cache_service.delete(f"project:{project_id}")
     await cache_service.delete_pattern("projects:list:*")
+    await cache_service.delete_pattern("admin:*")  # Инвалидируем кэш админ-панели
     
     return {"message": "Project deleted successfully"}
 
