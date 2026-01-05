@@ -1,33 +1,107 @@
 import '../config/env.dart';
 
+String _normalizeImageUrl(String url) {
+  // Используем ту же логику что и для видео
+  return _normalizeVideoUrl(url);
+}
+
 String _normalizeVideoUrl(String url) {
-  // Если URL уже полный (начинается с http), возвращаем как есть
+  // Извлекаем filename из любого формата URL
+  String? filename;
+  
+  // Если URL уже полный (начинается с http/https)
   if (url.startsWith('http://') || url.startsWith('https://')) {
-    return url;
+    // Извлекаем filename из полного URL
+    try {
+      final uri = Uri.parse(url);
+      final path = uri.path;
+      // Ищем filename в пути
+      if (path.contains('/uploads/videos/')) {
+        filename = path.split('/uploads/videos/').last;
+      } else if (path.contains('/videos/')) {
+        filename = path.split('/videos/').last;
+      } else if (path.contains('/uploads/images/')) {
+        filename = path.split('/uploads/images/').last;
+      } else if (path.contains('/images/')) {
+        filename = path.split('/images/').last;
+      } else {
+        filename = path.split('/').last;
+      }
+      
+      // Если filename найден, используем новый API endpoint
+      if (filename != null && filename.isNotEmpty && !filename.contains('?')) {
+        // Убираем query параметры если есть
+        filename = filename.split('?').first;
+        return '${Env.apiBaseUrl}/api/v1/media/by-filename/$filename';
+      }
+    } catch (e) {
+      // Если не удалось распарсить, возвращаем как есть
+      return url;
+    }
   }
   
-  // Если URL начинается с /videos/, заменяем на /uploads/videos/
-  if (url.startsWith('/videos/')) {
-    return '${Env.apiBaseUrl}/uploads/videos/${url.split('/').last}';
-  }
-  
-  // Если URL начинается с /uploads/videos/, добавляем base URL
+  // Если URL начинается с /uploads/videos/, извлекаем filename и конвертируем
   if (url.startsWith('/uploads/videos/')) {
-    return '${Env.apiBaseUrl}$url';
+    filename = url.split('/uploads/videos/').last;
+    return '${Env.apiBaseUrl}/api/v1/media/by-filename/$filename';
   }
   
-  // Если URL просто имя файла, добавляем полный путь
+  // Если URL начинается с /videos/, извлекаем filename
+  if (url.startsWith('/videos/')) {
+    filename = url.split('/videos/').last;
+    return '${Env.apiBaseUrl}/api/v1/media/by-filename/$filename';
+  }
+  
+  // Если URL начинается с /uploads/images/, извлекаем filename
+  if (url.startsWith('/uploads/images/')) {
+    filename = url.split('/uploads/images/').last;
+    return '${Env.apiBaseUrl}/api/v1/media/by-filename/$filename';
+  }
+  
+  // Если URL начинается с /images/, извлекаем filename
+  if (url.startsWith('/images/')) {
+    filename = url.split('/images/').last;
+    return '${Env.apiBaseUrl}/api/v1/media/by-filename/$filename';
+  }
+  
+  // Если URL просто имя файла, используем новый API
   if (!url.contains('/')) {
-    return '${Env.apiBaseUrl}/uploads/videos/$url';
+    return '${Env.apiBaseUrl}/api/v1/media/by-filename/$url';
   }
   
-  // Если URL содержит /videos/ в середине, заменяем на /uploads/videos/
+  // Если URL содержит /uploads/videos/ или /videos/ в середине
+  if (url.contains('/uploads/videos/')) {
+    filename = url.split('/uploads/videos/').last;
+    return '${Env.apiBaseUrl}/api/v1/media/by-filename/$filename';
+  }
+  
   if (url.contains('/videos/')) {
-    return url.replaceAll('/videos/', '/uploads/videos/').replaceFirst(RegExp(r'^/'), '${Env.apiBaseUrl}/');
+    filename = url.split('/videos/').last;
+    return '${Env.apiBaseUrl}/api/v1/media/by-filename/$filename';
   }
   
-  // Иначе добавляем base URL
-  return '${Env.apiBaseUrl}${url.startsWith('/') ? '' : '/'}$url';
+  // Если URL содержит /uploads/images/ или /images/ в середине
+  if (url.contains('/uploads/images/')) {
+    filename = url.split('/uploads/images/').last;
+    return '${Env.apiBaseUrl}/api/v1/media/by-filename/$filename';
+  }
+  
+  if (url.contains('/images/')) {
+    filename = url.split('/images/').last;
+    return '${Env.apiBaseUrl}/api/v1/media/by-filename/$filename';
+  }
+  
+  // Иначе пытаемся извлечь последнюю часть как filename
+  final parts = url.split('/');
+  if (parts.isNotEmpty) {
+    filename = parts.last;
+    if (filename.isNotEmpty && filename.contains('.')) {
+      return '${Env.apiBaseUrl}/api/v1/media/by-filename/$filename';
+    }
+  }
+  
+  // Если ничего не подошло, возвращаем как есть (может быть это уже media_id)
+  return url.startsWith('http') ? url : '${Env.apiBaseUrl}${url.startsWith('/') ? '' : '/'}$url';
 }
 
 class Project {
@@ -85,7 +159,7 @@ class Project {
           ? _normalizeVideoUrl(json['video_url'].toString())
           : null,
       imageUrls: json['image_urls'] != null 
-          ? List<String>.from(json['image_urls'] as List) 
+          ? (json['image_urls'] as List).map((url) => _normalizeImageUrl(url.toString())).toList()
           : null,
       creatorId: json['creator_id'] as String,
       creatorName: json['creator_name'] as String?,
