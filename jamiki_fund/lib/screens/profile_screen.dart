@@ -19,8 +19,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final authProvider = context.read<AuthProvider>();
-      if (authProvider.token != null) {
+      if (authProvider.isAuthenticated && authProvider.token != null) {
         context.read<UserProvider>().loadProfile(authProvider.token!);
+        // Загружаем проекты пользователя при открытии профиля
+        context.read<ProjectProvider>().loadMyProjects(authProvider.token!);
       }
     });
   }

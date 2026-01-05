@@ -24,6 +24,7 @@ class FeedScreen extends StatefulWidget {
 class _FeedScreenState extends State<FeedScreen> {
   final PageController _pageController = PageController();
   int _currentIndex = 0;
+  final Map<int, GlobalKey<_ReelItemState>> _reelKeys = {};
 
   @override
   void initState() {
@@ -35,8 +36,21 @@ class _FeedScreenState extends State<FeedScreen> {
 
   @override
   void dispose() {
+    // Останавливаем все видео перед dispose
+    _stopAllVideos();
     _pageController.dispose();
     super.dispose();
+  }
+
+  void _stopAllVideos() {
+    for (var key in _reelKeys.values) {
+      key.currentState?._pauseVideo();
+    }
+  }
+
+  // Метод для остановки видео при переключении страниц (вызывается из MainScreen)
+  void pauseAllVideos() {
+    _stopAllVideos();
   }
 
   @override
@@ -72,10 +86,21 @@ class _FeedScreenState extends State<FeedScreen> {
           }
 
           if (provider.projects.isEmpty) {
-            return const Center(
-              child: Text(
-                'Нет проектов',
-                style: TextStyle(color: Colors.white),
+            return RefreshIndicator(
+              onRefresh: () async {
+                await provider.loadProjects();
+              },
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: SizedBox(
+                  height: MediaQuery.of(context).size.height - 100,
+                  child: const Center(
+                    child: Text(
+                      'Нет проектов',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ),
               ),
             );
           }
@@ -86,35 +111,54 @@ class _FeedScreenState extends State<FeedScreen> {
               .toList();
 
           if (publishedProjects.isEmpty) {
-            return const Center(
-              child: Text(
-                'Нет опубликованных проектов',
-                style: TextStyle(color: Colors.white),
+            return RefreshIndicator(
+              onRefresh: () async {
+                await provider.loadProjects();
+              },
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: SizedBox(
+                  height: MediaQuery.of(context).size.height - 100,
+                  child: const Center(
+                    child: Text(
+                      'Нет опубликованных проектов',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ),
               ),
             );
           }
 
-          return Stack(
-            children: [
-              // Вертикальный PageView для полноэкранных проектов (Reels формат)
-              PageView.builder(
-                controller: _pageController,
-                scrollDirection: Axis.vertical,
-                itemCount: publishedProjects.length,
-                onPageChanged: (index) {
-                  setState(() {
-                    _currentIndex = index;
-                  });
-                },
-                itemBuilder: (context, index) {
-                  final project = publishedProjects[index];
-                  return _ReelItem(
-                    project: project,
-                    index: index,
-                    isCurrent: index == _currentIndex,
-                  );
-                },
-              ),
+          return RefreshIndicator(
+            onRefresh: () async {
+              await provider.loadProjects();
+            },
+            child: Stack(
+              children: [
+                // Вертикальный PageView для полноэкранных проектов (Reels формат)
+                PageView.builder(
+                  controller: _pageController,
+                  scrollDirection: Axis.vertical,
+                  itemCount: publishedProjects.length,
+                  onPageChanged: (index) {
+                    setState(() {
+                      _currentIndex = index;
+                    });
+                  },
+                  itemBuilder: (context, index) {
+                    final project = publishedProjects[index];
+                    if (!_reelKeys.containsKey(index)) {
+                      _reelKeys[index] = GlobalKey<_ReelItemState>();
+                    }
+                    return _ReelItem(
+                      key: _reelKeys[index],
+                      project: project,
+                      index: index,
+                      isCurrent: index == _currentIndex,
+                    );
+                  },
+                ),
               // Верхняя панель с логотипом и градиентом
               Positioned(
                 top: 0,

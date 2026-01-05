@@ -94,12 +94,15 @@ class _MyProjectsScreenState extends State<MyProjectsScreen> {
             );
           }
 
-          return RefreshIndicator(
-            onRefresh: () async {
-              if (authProvider.token != null) {
-                await projectProvider.loadMyProjects(authProvider.token!);
-              }
-            },
+                    return RefreshIndicator(
+                      onRefresh: () async {
+                        if (authProvider.token != null) {
+                          await projectProvider.loadMyProjects(authProvider.token!);
+                        } else {
+                          // Если токен потерян, пытаемся перезагрузить
+                          _loadMyProjects();
+                        }
+                      },
             child: ListView.builder(
               padding: const EdgeInsets.all(8),
               itemCount: projectProvider.myProjects.length,

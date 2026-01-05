@@ -22,15 +22,25 @@ class CacheService:
         """Подключение к Redis"""
         try:
             if self._redis_client is None:
+                # Проверяем что REDIS_URL не пустой
+                if not REDIS_URL or REDIS_URL == "redis://localhost:6379/0":
+                    logger.warning("Redis URL not configured, caching disabled")
+                    self._redis_client = None
+                    return
+                
                 self._redis_client = await aioredis.from_url(
                     REDIS_URL,
                     encoding="utf-8",
-                    decode_responses=True
+                    decode_responses=True,
+                    socket_connect_timeout=5,
+                    socket_timeout=5,
+                    retry_on_timeout=True,
+                    health_check_interval=30
                 )
                 await self._redis_client.ping()
                 logger.info("Redis connected successfully")
         except Exception as e:
-            logger.error(f"Failed to connect to Redis: {e}")
+            logger.warning(f"Failed to connect to Redis: {e}. Caching disabled.")
             self._redis_client = None
     
     async def disconnect(self):

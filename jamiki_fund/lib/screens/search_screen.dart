@@ -17,7 +17,30 @@ class SearchScreen extends StatefulWidget {
 class _SearchScreenState extends State<SearchScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  String _selectedCategory = 'all';
+  String _sortBy = 'newest';
   bool _isLoading = false;
+
+  final List<String> _categories = [
+    'all',
+    'general',
+    'technology',
+    'art',
+    'music',
+    'sports',
+    'education',
+    'health',
+    'environment',
+  ];
+
+  final List<Map<String, String>> _sortOptions = [
+    {'value': 'newest', 'label': 'Новые'},
+    {'value': 'oldest', 'label': 'Старые'},
+    {'value': 'popular', 'label': 'Популярные'},
+    {'value': 'goal_high', 'label': 'Высокая цель'},
+    {'value': 'goal_low', 'label': 'Низкая цель'},
+    {'value': 'progress_high', 'label': 'Больше собрано'},
+  ];
 
   @override
   void initState() {
@@ -34,22 +57,50 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   List<Project> _filterProjects(List<Project> projects) {
-    if (_searchQuery.isEmpty) {
-      return projects
-          .where((p) => p.isPublished && p.moderationStatus == 'approved')
-          .toList();
+    // Фильтруем только опубликованные проекты
+    var filtered = projects
+        .where((p) => p.isPublished && p.moderationStatus == 'approved')
+        .toList();
+
+    // Фильтр по категории
+    if (_selectedCategory != 'all') {
+      filtered = filtered.where((p) => p.category == _selectedCategory).toList();
     }
 
-    final query = _searchQuery.toLowerCase();
-    return projects
-        .where((p) =>
-            (p.isPublished && p.moderationStatus == 'approved') &&
-            (p.title.toLowerCase().contains(query) ||
-                p.description.toLowerCase().contains(query) ||
-                (p.creatorName != null &&
-                    p.creatorName!.toLowerCase().contains(query)) ||
-                p.category.toLowerCase().contains(query)))
-        .toList();
+    // Поиск по тексту
+    if (_searchQuery.isNotEmpty) {
+      final query = _searchQuery.toLowerCase();
+      filtered = filtered.where((p) =>
+          p.title.toLowerCase().contains(query) ||
+          p.description.toLowerCase().contains(query) ||
+          (p.creatorName != null && p.creatorName!.toLowerCase().contains(query)) ||
+          p.category.toLowerCase().contains(query)).toList();
+    }
+
+    // Сортировка
+    switch (_sortBy) {
+      case 'oldest':
+        filtered.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+        break;
+      case 'popular':
+        filtered.sort((a, b) => (b.likesCount + b.commentsCount).compareTo(a.likesCount + a.commentsCount));
+        break;
+      case 'goal_high':
+        filtered.sort((a, b) => b.goal.compareTo(a.goal));
+        break;
+      case 'goal_low':
+        filtered.sort((a, b) => a.goal.compareTo(b.goal));
+        break;
+      case 'progress_high':
+        filtered.sort((a, b) => b.current.compareTo(a.current));
+        break;
+      case 'newest':
+      default:
+        filtered.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        break;
+    }
+
+    return filtered;
   }
 
   @override

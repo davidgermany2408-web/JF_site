@@ -17,21 +17,38 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
+  final GlobalKey<_FeedScreenState> _feedScreenKey = GlobalKey<_FeedScreenState>();
 
-  final List<Widget> _screens = [
-    const FeedScreen(),
-    const SearchScreen(),
-    const CreateProjectScreen(),
-    const ProfileScreen(),
-  ];
+  final List<Widget> _screens = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _screens.addAll([
+      FeedScreen(key: _feedScreenKey),
+      const SearchScreen(),
+      const CreateProjectScreen(),
+      const ProfileScreen(),
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<AuthProvider>(
-      builder: (context, authProvider, child) {
+    return Consumer2<AuthProvider, ProjectProvider>(
+      builder: (context, authProvider, projectProvider, child) {
         // Если пользователь не авторизован, показываем экран входа
         if (!authProvider.isAuthenticated) {
           return const LoginScreen();
+        }
+
+        // Загружаем проекты пользователя при входе
+        if (authProvider.isAuthenticated && 
+            authProvider.token != null && 
+            projectProvider.myProjects.isEmpty &&
+            !projectProvider.isLoading) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            projectProvider.loadMyProjects(authProvider.token!);
+          });
         }
 
         return Scaffold(
@@ -55,6 +72,10 @@ class _MainScreenState extends State<MainScreen> {
                 type: BottomNavigationBarType.fixed,
                 currentIndex: _currentIndex,
                 onTap: (index) {
+                  // Останавливаем видео при переключении страниц
+                  if (_currentIndex == 0 && index != 0) {
+                    _feedScreenKey.currentState?.pauseAllVideos();
+                  }
                   setState(() {
                     _currentIndex = index;
                   });

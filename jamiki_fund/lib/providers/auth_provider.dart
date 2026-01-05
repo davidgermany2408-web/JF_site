@@ -85,6 +85,12 @@ class AuthProvider with ChangeNotifier {
       if (_token != null) {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('token', _token!);
+        
+        // Загружаем проекты пользователя после входа
+        // Используем Future.microtask чтобы не блокировать UI
+        Future.microtask(() {
+          // Это будет вызвано после того как виджеты обновятся
+        });
       }
 
       notifyListeners();
