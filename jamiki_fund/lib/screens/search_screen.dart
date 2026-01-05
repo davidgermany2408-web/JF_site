@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../providers/project_provider.dart';
-import '../providers/auth_provider.dart';
 import '../models/project.dart';
 import '../config/env.dart';
 import '../widgets/loading_animation.dart';
@@ -20,7 +19,6 @@ class _SearchScreenState extends State<SearchScreen> {
   String _searchQuery = '';
   String _selectedCategory = 'all';
   String _sortBy = 'newest';
-  bool _isLoading = false;
 
   final List<String> _categories = [
     'all',
@@ -35,13 +33,29 @@ class _SearchScreenState extends State<SearchScreen> {
   ];
 
   final List<Map<String, String>> _sortOptions = [
-    {'value': 'newest', 'label': 'Новые'},
-    {'value': 'oldest', 'label': 'Старые'},
-    {'value': 'popular', 'label': 'Популярные'},
-    {'value': 'goal_high', 'label': 'Высокая цель'},
-    {'value': 'goal_low', 'label': 'Низкая цель'},
-    {'value': 'progress_high', 'label': 'Больше собрано'},
+    {'value': 'newest', 'label': 'Новые', 'icon': 'newest'},
+    {'value': 'oldest', 'label': 'Старые', 'icon': 'oldest'},
+    {'value': 'popular', 'label': 'Популярные', 'icon': 'popular'},
+    {'value': 'goal_high', 'label': 'Высокая цель', 'icon': 'goal_high'},
+    {'value': 'goal_low', 'label': 'Низкая цель', 'icon': 'goal_low'},
+    {'value': 'progress_high', 'label': 'Больше собрано', 'icon': 'progress'},
+    {'value': 'deadline', 'label': 'По дедлайну', 'icon': 'deadline'},
+    {'value': 'supporters', 'label': 'Больше поддержавших', 'icon': 'supporters'},
   ];
+
+  final Map<String, String> _categoryLabels = {
+    'all': 'Все',
+    'general': 'Общее',
+    'technology': 'Технологии',
+    'art': 'Искусство',
+    'music': 'Музыка',
+    'sports': 'Спорт',
+    'education': 'Образование',
+    'health': 'Здоровье',
+    'environment': 'Экология',
+  };
+
+  bool _showFilters = false;
 
   @override
   void initState() {
@@ -84,7 +98,8 @@ class _SearchScreenState extends State<SearchScreen> {
         filtered.sort((a, b) => a.createdAt.compareTo(b.createdAt));
         break;
       case 'popular':
-        filtered.sort((a, b) => (b.likesCount + b.commentsCount).compareTo(a.likesCount + a.commentsCount));
+        filtered.sort((a, b) => (b.likesCount + b.commentsCount + b.supportersCount)
+            .compareTo(a.likesCount + a.commentsCount + a.supportersCount));
         break;
       case 'goal_high':
         filtered.sort((a, b) => b.goal.compareTo(a.goal));
@@ -94,6 +109,17 @@ class _SearchScreenState extends State<SearchScreen> {
         break;
       case 'progress_high':
         filtered.sort((a, b) => b.current.compareTo(a.current));
+        break;
+      case 'deadline':
+        filtered.sort((a, b) {
+          if (a.deadline == null && b.deadline == null) return 0;
+          if (a.deadline == null) return 1;
+          if (b.deadline == null) return -1;
+          return a.deadline!.compareTo(b.deadline!);
+        });
+        break;
+      case 'supporters':
+        filtered.sort((a, b) => b.supportersCount.compareTo(a.supportersCount));
         break;
       case 'newest':
       default:
@@ -116,8 +142,11 @@ class _SearchScreenState extends State<SearchScreen> {
             border: InputBorder.none,
             hintStyle: TextStyle(color: Colors.grey[400]),
             prefixIcon: const Icon(Icons.search),
-            suffixIcon: _searchQuery.isNotEmpty
-                ? IconButton(
+            suffixIcon: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_searchQuery.isNotEmpty)
+                  IconButton(
                     icon: const Icon(Icons.clear),
                     onPressed: () {
                       _searchController.clear();
@@ -125,8 +154,18 @@ class _SearchScreenState extends State<SearchScreen> {
                         _searchQuery = '';
                       });
                     },
-                  )
-                : null,
+                  ),
+                IconButton(
+                  icon: Icon(_showFilters ? Icons.filter_list : Icons.filter_list_off),
+                  onPressed: () {
+                    setState(() {
+                      _showFilters = !_showFilters;
+                    });
+                  },
+                  tooltip: 'Фильтры и сортировка',
+                ),
+              ],
+            ),
           ),
           style: const TextStyle(color: Colors.white),
           onChanged: (value) {
@@ -186,27 +225,171 @@ class _SearchScreenState extends State<SearchScreen> {
             );
           }
 
-          return RefreshIndicator(
-            onRefresh: () => provider.loadProjects(),
-            child: GridView.builder(
-              padding: const EdgeInsets.all(8),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 8,
-                mainAxisSpacing: 8,
-                childAspectRatio: 0.75,
+          return Column(
+            children: [
+              // Панель фильтров
+              if (_showFilters)
+                Container(
+                  color: Colors.grey[100],
+                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Категории
+                      const Text(
+                        'Категория:',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        height: 40,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: _categories.length,
+                          itemBuilder: (context, index) {
+                            final category = _categories[index];
+                            final isSelected = _selectedCategory == category;
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: FilterChip(
+                                label: Text(_categoryLabels[category] ?? category),
+                                selected: isSelected,
+                                onSelected: (selected) {
+                                  setState(() {
+                                    _selectedCategory = category;
+                                  });
+                                },
+                                selectedColor: Colors.deepPurple[100],
+                                checkmarkColor: Colors.deepPurple,
+                                labelStyle: TextStyle(
+                                  color: isSelected ? Colors.deepPurple : Colors.black87,
+                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      // Сортировка
+                      const Text(
+                        'Сортировка:',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        height: 40,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: _sortOptions.length,
+                          itemBuilder: (context, index) {
+                            final option = _sortOptions[index];
+                            final isSelected = _sortBy == option['value'];
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: FilterChip(
+                                avatar: Icon(
+                                  _getSortIcon(option['icon']!),
+                                  size: 18,
+                                  color: isSelected ? Colors.deepPurple : Colors.grey,
+                                ),
+                                label: Text(option['label']!),
+                                selected: isSelected,
+                                onSelected: (selected) {
+                                  setState(() {
+                                    _sortBy = option['value']!;
+                                  });
+                                },
+                                selectedColor: Colors.deepPurple[100],
+                                checkmarkColor: Colors.deepPurple,
+                                labelStyle: TextStyle(
+                                  color: isSelected ? Colors.deepPurple : Colors.black87,
+                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      // Статистика результатов
+                      Text(
+                        'Найдено: ${filteredProjects.length} ${_getProjectsWord(filteredProjects.length)}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey[600],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              // Список проектов
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: () => provider.loadProjects(),
+                  child: GridView.builder(
+                    padding: const EdgeInsets.all(8),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 8,
+                      mainAxisSpacing: 8,
+                      childAspectRatio: 0.75,
+                    ),
+                    itemCount: filteredProjects.length,
+                    itemBuilder: (context, index) {
+                      final project = filteredProjects[index];
+                      return _ProjectGridCard(project: project);
+                    },
+                  ),
+                ),
               ),
-              itemCount: filteredProjects.length,
-              itemBuilder: (context, index) {
-                final project = filteredProjects[index];
-                return _ProjectGridCard(project: project);
-              },
-            ),
+            ],
           );
         },
         ),
       ),
     );
+  }
+
+  IconData _getSortIcon(String iconType) {
+    switch (iconType) {
+      case 'newest':
+        return Icons.access_time;
+      case 'oldest':
+        return Icons.history;
+      case 'popular':
+        return Icons.trending_up;
+      case 'goal_high':
+        return Icons.arrow_upward;
+      case 'goal_low':
+        return Icons.arrow_downward;
+      case 'progress':
+        return Icons.percent;
+      case 'deadline':
+        return Icons.calendar_today;
+      case 'supporters':
+        return Icons.people;
+      default:
+        return Icons.sort;
+    }
+  }
+
+  String _getProjectsWord(int count) {
+    if (count % 10 == 1 && count % 100 != 11) {
+      return 'проект';
+    } else if ([2, 3, 4].contains(count % 10) && ![12, 13, 14].contains(count % 100)) {
+      return 'проекта';
+    } else {
+      return 'проектов';
+    }
   }
 }
 
