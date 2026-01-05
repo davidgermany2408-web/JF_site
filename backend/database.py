@@ -1,5 +1,5 @@
 """Настройка базы данных"""
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker, declarative_base
 from config import DATABASE_URL
 import logging
@@ -33,7 +33,7 @@ def get_db():
 def check_db_connection(db):
     """Проверка подключения к БД"""
     try:
-        db.execute("SELECT 1")
+        db.execute(text("SELECT 1"))
         return True
     except Exception as e:
         logger.error(f"Database connection check failed: {e}")
