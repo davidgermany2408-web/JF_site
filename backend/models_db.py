@@ -1,9 +1,15 @@
 """SQLAlchemy модели базы данных"""
-from sqlalchemy import Column, String, Float, Text, Boolean, DateTime, Integer, ForeignKey, Index
+from sqlalchemy import Column, String, Float, Text, Boolean, DateTime, Integer, ForeignKey, Index, LargeBinary
 from sqlalchemy.dialects.postgresql import JSON
 from sqlalchemy.sql import func
 from database import Base
 import uuid
+
+# Импорт BYTEA для PostgreSQL
+try:
+    from sqlalchemy.dialects.postgresql import BYTEA
+except ImportError:
+    BYTEA = LargeBinary  # Fallback для SQLite
 
 
 def generate_uuid():
@@ -120,3 +126,25 @@ class SessionDB(Base):
     expires_at = Column(DateTime, nullable=False, index=True)
     created_at = Column(DateTime, default=func.now(), nullable=False)
     last_activity = Column(DateTime, default=func.now(), nullable=False)
+
+
+class MediaDB(Base):
+    """Модель для хранения любых файлов в БД"""
+    __tablename__ = "media"
+    
+    id = Column(String, primary_key=True, default=generate_uuid, index=True)
+    filename = Column(String, nullable=False, index=True)
+    content_type = Column(String, nullable=False)  # MIME type: image/jpeg, video/mp4, application/pdf и т.д.
+    file_type = Column(String, nullable=True, index=True)  # 'image', 'video', 'document', 'audio' и т.д. (опционально для категоризации)
+    
+    # Для PostgreSQL используем BYTEA, для SQLite - LargeBinary
+    file_data = Column(BYTEA, nullable=False)
+    
+    file_size = Column(Integer, nullable=False)  # Размер в байтах
+    created_at = Column(DateTime, default=func.now(), nullable=False, index=True)
+    
+    # Индексы для быстрого поиска
+    __table_args__ = (
+        Index('idx_media_type', 'file_type'),
+        Index('idx_media_content_type', 'content_type'),
+    )

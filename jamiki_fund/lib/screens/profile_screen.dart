@@ -37,24 +37,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
       body: SafeArea(
         child: Consumer2<AuthProvider, UserProvider>(
-          builder: (context, authProvider, userProvider, child) {
+        builder: (context, authProvider, userProvider, child) {
             if (!authProvider.isAuthenticated) {
             return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
                   const Text('Необходима авторизация'),
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 16),
                   ElevatedButton(
-                    onPressed: () {
+                        onPressed: () {
                       Navigator.pushReplacement(
                         context,
                         MaterialPageRoute(builder: (context) => const LoginScreen()),
                       );
-                    },
+                        },
                     child: const Text('Войти'),
-                  ),
-                ],
+                    ),
+                  ],
               ),
             );
           }
@@ -78,13 +78,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     shape: BoxShape.circle,
                     gradient: const LinearGradient(
                       colors: [Color(0xFF33F0FA), Color(0xFF003650)],
-                    ),
+                      ),
                   ),
                   child: CircleAvatar(
-                    radius: 50,
+                        radius: 50,
                     backgroundImage: user.avatarUrl != null
                         ? NetworkImage(user.avatarUrl!)
-                        : null,
+                            : null,
                     backgroundColor: const Color(0xFF33F0FA),
                     child: user.avatarUrl == null
                         ? Text(
@@ -92,10 +92,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             style: const TextStyle(
                               fontSize: 40,
                               fontWeight: FontWeight.bold,
-                              color: Colors.white,
+                                color: Colors.white,
                             ),
-                          )
-                        : null,
+                              )
+                            : null,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -103,13 +103,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   user.name,
                   style: const TextStyle(
                     fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                  ),
+                        fontWeight: FontWeight.bold,
+                      ),
                 ),
                 if (user.email.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    user.email,
+                const SizedBox(height: 8),
+                Text(
+                  user.email,
                     style: TextStyle(color: Colors.grey[600]),
                   ),
                 ],
@@ -164,19 +164,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             const SizedBox(height: 8),
                             Text(user.bio!),
                           ],
-                        ),
+                      ),
                       ),
                     ),
-                  ),
+                ),
                 const SizedBox(height: 32),
                 ElevatedButton(
                   onPressed: () async {
                     await authProvider.logout();
                     if (mounted) {
                       Navigator.pushReplacement(
-                        context,
+                      context,
                         MaterialPageRoute(builder: (context) => const LoginScreen()),
-                      );
+                    );
                     }
                   },
                   style: ElevatedButton.styleFrom(
@@ -190,7 +190,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           );
         },
-        ),
+      ),
       ),
     );
   }

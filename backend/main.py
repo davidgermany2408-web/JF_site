@@ -1,8 +1,7 @@
 """Основной файл FastAPI приложения"""
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Query, WebSocket, WebSocketDisconnect, Request, Header
-from fastapi.responses import JSONResponse, HTMLResponse, FileResponse, StreamingResponse
+from fastapi.responses import JSONResponse, HTMLResponse, StreamingResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from typing import List, Optional
@@ -13,7 +12,7 @@ from datetime import datetime
 
 from config import ALLOWED_ORIGINS, ENVIRONMENT
 from database import get_db, init_db, check_db_connection
-from models_db import ProjectDB, UserDB, CommentDB, DonationDB, LikeDB, SessionDB  # Импорт всех моделей для регистрации в Base.metadata
+from models_db import ProjectDB, UserDB, CommentDB, DonationDB, LikeDB, SessionDB, MediaDB  # Импорт всех моделей для регистрации в Base.metadata
 from schemas import (
     UserRegister, UserLogin, UserResponse, UserUpdate,
     ProjectCreate, ProjectResponse, ProjectModerate, ProjectPublish,
@@ -42,10 +41,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Статические файлы и шаблоны
-if os.path.exists("uploads"):
-    app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
-
+# Шаблоны
 templates = Jinja2Templates(directory="templates")
 
 # WebSocket подключения
@@ -489,9 +485,61 @@ async def support_project(project_id: str, donation_data: DonationCreate, db: Se
 
 # ==================== Загрузка файлов ====================
 
+@app.post("/api/v1/upload/file")
+async def upload_file(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    """Универсальный endpoint для загрузки любых файлов в БД"""
+    # Определяем тип файла по content_type
+    content_type = file.content_type or "application/octet-stream"
+    file_extension = os.path.splitext(file.filename or "")[1].lower()
+    
+    # Определяем категорию файла
+    file_type = None
+    if content_type.startswith("image/"):
+        file_type = "image"
+    elif content_type.startswith("video/"):
+        file_type = "video"
+    elif content_type.startswith("audio/"):
+        file_type = "audio"
+    elif content_type.startswith("application/") or content_type.startswith("text/"):
+        file_type = "document"
+    else:
+        file_type = "other"
+    
+    # Проверка размера файла (максимум 100 MB)
+    contents = await file.read()
+    max_file_size = MAX_FILE_SIZE * 10  # 100 MB
+    if len(contents) > max_file_size:
+        raise HTTPException(status_code=400, detail=f"File too large. Max size: {max_file_size / 1024 / 1024} MB")
+    
+    # Сохранение в БД
+    filename = f"{datetime.utcnow().timestamp()}_{file.filename or 'file'}"
+    filename = "".join(c for c in filename if c.isalnum() or c in "._-")
+    
+    try:
+        media = MediaDB(
+            filename=filename,
+            content_type=content_type,
+            file_type=file_type,
+            file_data=contents,
+            file_size=len(contents)
+        )
+        
+        db.add(media)
+        db.commit()
+        db.refresh(media)
+        
+        logger.info(f"File uploaded to DB: {media.id}, type: {file_type}, size: {len(contents)} bytes")
+    except Exception as e:
+        logger.error(f"Error saving file to DB: {e}")
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Error saving file: {str(e)}")
+    
+    # Возвращаем URL для получения медиа из БД
+    return {"url": f"/api/v1/media/{media.id}", "filename": filename, "media_id": media.id, "file_type": file_type}
+
 @app.post("/api/v1/upload/image")
-async def upload_image(file: UploadFile = File(...)):
-    """Загрузить изображение"""
+async def upload_image(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    """Загрузить изображение в БД"""
     if file.content_type not in ALLOWED_IMAGE_TYPES:
         raise HTTPException(status_code=400, detail="Invalid file type")
     
@@ -500,20 +548,31 @@ async def upload_image(file: UploadFile = File(...)):
     if len(contents) > MAX_FILE_SIZE:
         raise HTTPException(status_code=400, detail="File too large")
     
-    # Сохранение файла
-    os.makedirs("uploads/images", exist_ok=True)
+    # Сохранение в БД
     filename = f"{datetime.utcnow().timestamp()}_{file.filename}"
-    filepath = f"uploads/images/{filename}"
+    filename = "".join(c for c in filename if c.isalnum() or c in "._-")
     
-    with open(filepath, "wb") as f:
-        f.write(contents)
+    media = MediaDB(
+        filename=filename,
+        content_type=file.content_type or "image/jpeg",
+        file_type="image",
+        file_data=contents,
+        file_size=len(contents)
+    )
     
-    return {"url": f"/uploads/images/{filename}", "filename": filename}
+    db.add(media)
+    db.commit()
+    db.refresh(media)
+    
+    logger.info(f"Image uploaded to DB: {media.id}, size: {len(contents)} bytes")
+    
+    # Возвращаем URL для получения медиа из БД
+    return {"url": f"/api/v1/media/{media.id}", "filename": filename, "media_id": media.id}
 
 
 @app.post("/api/v1/upload/video")
-async def upload_video(file: UploadFile = File(...)):
-    """Загрузить видео"""
+async def upload_video(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    """Загрузить видео в БД"""
     # Проверка типа файла (более гибкая проверка)
     content_type = file.content_type or ""
     file_extension = os.path.splitext(file.filename or "")[1].lower()
@@ -534,33 +593,48 @@ async def upload_video(file: UploadFile = File(...)):
     if len(contents) > max_video_size:
         raise HTTPException(status_code=400, detail=f"File too large. Max size: {max_video_size / 1024 / 1024} MB")
     
-    # Сохранение файла
-    os.makedirs("uploads/videos", exist_ok=True)
+    # Сохранение в БД
     filename = f"{datetime.utcnow().timestamp()}_{file.filename}"
-    # Убираем недопустимые символы из имени файла
     filename = "".join(c for c in filename if c.isalnum() or c in "._-")
-    filepath = f"uploads/videos/{filename}"
     
     try:
-        with open(filepath, "wb") as f:
-            f.write(contents)
-        logger.info(f"Video uploaded successfully: {filepath}, size: {len(contents)} bytes")
+        media = MediaDB(
+            filename=filename,
+            content_type=content_type or "video/mp4",
+            file_type="video",
+            file_data=contents,
+            file_size=len(contents)
+        )
+        
+        db.add(media)
+        db.commit()
+        db.refresh(media)
+        
+        logger.info(f"Video uploaded to DB: {media.id}, size: {len(contents)} bytes")
     except Exception as e:
-        logger.error(f"Error saving video file: {e}")
+        logger.error(f"Error saving video to DB: {e}")
+        db.rollback()
         raise HTTPException(status_code=500, detail=f"Error saving video: {str(e)}")
     
-    # Возвращаем относительный URL (клиент добавит base URL)
-    return {"url": f"/uploads/videos/{filename}", "filename": filename}
+    # Возвращаем URL для получения медиа из БД
+    return {"url": f"/api/v1/media/{media.id}", "filename": filename, "media_id": media.id}
 
 
-@app.get("/uploads/videos/{filename}")
-async def serve_video(filename: str, range_header: Optional[str] = Header(None, alias="range")):
-    """Отдать видео файл с поддержкой range requests для стриминга"""
-    filepath = f"uploads/videos/{filename}"
-    if not os.path.exists(filepath):
-        raise HTTPException(status_code=404, detail="Video not found")
+# ==================== Получение медиа из БД ====================
+
+@app.get("/api/v1/media/{media_id}")
+async def get_media(
+    media_id: str,
+    range_header: Optional[str] = Header(None, alias="range"),
+    db: Session = Depends(get_db)
+):
+    """Получить медиафайл из БД с поддержкой range requests"""
+    media = db.query(MediaDB).filter(MediaDB.id == media_id).first()
+    if not media:
+        raise HTTPException(status_code=404, detail="Media not found")
     
-    file_size = os.path.getsize(filepath)
+    file_data = media.file_data
+    file_size = len(file_data)
     
     # Поддержка range requests для стриминга (важно для больших видео)
     if range_header:
@@ -572,41 +646,71 @@ async def serve_video(filename: str, range_header: Optional[str] = Header(None, 
             raise HTTPException(status_code=416, detail="Range not satisfiable")
         
         chunk_size = end - start + 1
-        
-        def generate():
-            with open(filepath, "rb") as f:
-                f.seek(start)
-                remaining = chunk_size
-                while remaining:
-                    chunk = f.read(min(8192, remaining))
-                    if not chunk:
-                        break
-                    remaining -= len(chunk)
-                    yield chunk
+        chunk_data = file_data[start:end+1]
         
         headers = {
             "Content-Range": f"bytes {start}-{end}/{file_size}",
             "Accept-Ranges": "bytes",
             "Content-Length": str(chunk_size),
-            "Content-Type": "video/mp4",
+            "Content-Type": media.content_type,
         }
         
         return StreamingResponse(
-            generate(),
+            iter([chunk_data]),
             status_code=206,
             headers=headers,
-            media_type="video/mp4"
+            media_type=media.content_type
         )
     
     # Обычный ответ без range
-    return FileResponse(
-        filepath,
-        media_type="video/mp4",
+    return StreamingResponse(
+        iter([file_data]),
+        media_type=media.content_type,
         headers={
             "Accept-Ranges": "bytes",
             "Content-Length": str(file_size),
+            "Content-Disposition": f'inline; filename="{media.filename}"',
         }
     )
+
+
+# Редиректы для обратной совместимости
+@app.get("/images/{filename}")
+async def redirect_image(filename: str):
+    """Редирект со старого пути /images/ на /api/v1/media/ (поиск по filename)"""
+    return RedirectResponse(url=f"/api/v1/media/by-filename/{filename}", status_code=301)
+
+@app.get("/videos/{filename}")
+async def redirect_video(filename: str):
+    """Редирект со старого пути /videos/ на /api/v1/media/ (поиск по filename)"""
+    return RedirectResponse(url=f"/api/v1/media/by-filename/{filename}", status_code=301)
+
+@app.get("/uploads/images/{filename}")
+async def redirect_uploads_image(filename: str):
+    """Редирект со старого пути /uploads/images/ на /api/v1/media/"""
+    return RedirectResponse(url=f"/api/v1/media/by-filename/{filename}", status_code=301)
+
+@app.get("/uploads/videos/{filename}")
+async def redirect_uploads_video(filename: str):
+    """Редирект со старого пути /uploads/videos/ на /api/v1/media/"""
+    return RedirectResponse(url=f"/api/v1/media/by-filename/{filename}", status_code=301)
+
+@app.get("/api/v1/media/by-filename/{filename}")
+async def get_media_by_filename(filename: str, db: Session = Depends(get_db)):
+    """Получить медиа по filename (для обратной совместимости)"""
+    media = db.query(MediaDB).filter(MediaDB.filename == filename).first()
+    if not media:
+        raise HTTPException(status_code=404, detail="Media not found")
+    
+    return StreamingResponse(
+        iter([media.file_data]),
+        media_type=media.content_type,
+        headers={
+            "Content-Length": str(media.file_size),
+            "Content-Disposition": f'inline; filename="{media.filename}"',
+        }
+    )
+
 
 
 # ==================== WebSocket ====================

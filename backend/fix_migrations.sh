@@ -22,3 +22,5 @@ fi
 echo "✅ Применение миграций..."
 alembic upgrade head
 
+
+

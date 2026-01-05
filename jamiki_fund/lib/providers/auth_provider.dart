@@ -33,16 +33,16 @@ class AuthProvider with ChangeNotifier {
   }
 
   Future<void> _loadToken() async {
-    try {
+      try {
       _token = await _secureStorage.read(key: 'auth_token');
       if (_token != null) {
         try {
           final sessionData = await _authService.checkSession(_token!);
           if (sessionData['user'] != null) {
             _user = User.fromJson(sessionData['user'] as Map<String, dynamic>);
-            notifyListeners();
-          }
-        } catch (e) {
+          notifyListeners();
+        }
+      } catch (e) {
           // Если сессия недействительна, удаляем токен
           _token = null;
           await _secureStorage.delete(key: 'auth_token');
@@ -90,11 +90,11 @@ class AuthProvider with ChangeNotifier {
         email: email,
         password: password,
       );
-      
+
       _token = response['token'] as String?;
       if (response['user'] != null) {
         _user = User.fromJson(response['user'] as Map<String, dynamic>);
-      }
+    }
 
       if (_token != null) {
         // Сохраняем токен в безопасное хранилище
@@ -110,9 +110,9 @@ class AuthProvider with ChangeNotifier {
 
   Future<void> logout() async {
     if (_token != null) {
-      try {
+    try {
         await _authService.logout(_token!);
-      } catch (e) {
+    } catch (e) {
         // Ignore logout errors
       }
     }
