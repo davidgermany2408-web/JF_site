@@ -13,6 +13,7 @@ import 'donation_screen.dart';
 import 'comments_screen.dart';
 import '../config/env.dart';
 import '../services/project_service.dart';
+import '../widgets/loading_animation.dart';
 
 class FeedScreen extends StatefulWidget {
   const FeedScreen({super.key});

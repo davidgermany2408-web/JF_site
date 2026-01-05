@@ -54,6 +54,7 @@ def upgrade() -> None:
     sa.Column('likes_count', sa.Integer(), nullable=False),
     sa.Column('comments_count', sa.Integer(), nullable=False),
     sa.Column('supporters_count', sa.Integer(), nullable=False),
+    sa.Column('deadline', sa.DateTime(), nullable=True),
     sa.Column('created_at', sa.DateTime(), nullable=False),
     sa.Column('updated_at', sa.DateTime(), nullable=False),
     sa.ForeignKeyConstraint(['creator_id'], ['users.id'], ),
@@ -67,6 +68,7 @@ def upgrade() -> None:
     op.create_index(op.f('ix_projects_is_published'), 'projects', ['is_published'], unique=False)
     op.create_index(op.f('ix_projects_moderation_status'), 'projects', ['moderation_status'], unique=False)
     op.create_index(op.f('ix_projects_title'), 'projects', ['title'], unique=False)
+    op.create_index(op.f('ix_projects_deadline'), 'projects', ['deadline'], unique=False)
     op.create_table('sessions',
     sa.Column('token', sa.String(), nullable=False),
     sa.Column('user_id', sa.String(), nullable=False),
@@ -145,6 +147,7 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_sessions_expires_at'), table_name='sessions')
     op.drop_table('sessions')
     op.drop_index(op.f('ix_projects_title'), table_name='projects')
+    op.drop_index(op.f('ix_projects_deadline'), table_name='projects')
     op.drop_index(op.f('ix_projects_moderation_status'), table_name='projects')
     op.drop_index(op.f('ix_projects_is_published'), table_name='projects')
     op.drop_index(op.f('ix_projects_id'), table_name='projects')
