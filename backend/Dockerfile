@@ -17,12 +17,11 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
 
-# Копируем entrypoint скрипт отдельно (для кэширования)
-COPY entrypoint.sh /app/entrypoint.sh
-RUN chmod +x /app/entrypoint.sh
-
 # Копируем весь код приложения
 COPY . .
+
+# Делаем entrypoint скрипт исполняемым
+RUN chmod +x entrypoint.sh
 
 # Создаем директорию для uploads (если нужно)
 RUN mkdir -p uploads/images uploads/videos
@@ -34,5 +33,5 @@ EXPOSE 8000
 ENV PORT=8000
 
 # Используем entrypoint скрипт
-ENTRYPOINT ["/app/entrypoint.sh"]
+ENTRYPOINT ["./entrypoint.sh"]
 
