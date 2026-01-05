@@ -4,6 +4,10 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+# Окружение (определяем первым, так как используется в проверках ниже)
+ENVIRONMENT = os.getenv("ENVIRONMENT", "development")
+DEBUG = os.getenv("DEBUG", "false").lower() == "true"
+
 # База данных
 # Railway автоматически предоставляет DATABASE_URL для PostgreSQL
 # Для локальной разработки используем SQLite
@@ -39,10 +43,6 @@ if ALLOWED_ORIGINS_ENV == "*":
     ALLOWED_ORIGINS = ["*"]
 else:
     ALLOWED_ORIGINS = [origin.strip() for origin in ALLOWED_ORIGINS_ENV.split(",")]
-
-# Окружение
-ENVIRONMENT = os.getenv("ENVIRONMENT", "development")
-DEBUG = os.getenv("DEBUG", "false").lower() == "true"
 
 # Миграции
 USE_MIGRATIONS = os.getenv("USE_MIGRATIONS", "false").lower() == "true"
