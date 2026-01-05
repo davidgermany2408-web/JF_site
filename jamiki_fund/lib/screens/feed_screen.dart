@@ -33,6 +33,12 @@ class FeedScreenState extends State<FeedScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<ProjectProvider>().loadProjects();
+      // Запускаем первое видео после загрузки проектов
+      Future.delayed(const Duration(milliseconds: 500), () {
+        if (_reelKeys.containsKey(0)) {
+          _reelKeys[0]?.currentState?._playVideo();
+        }
+      });
     });
   }
 
@@ -53,6 +59,13 @@ class FeedScreenState extends State<FeedScreen> {
   // Метод для остановки видео при переключении страниц (вызывается из MainScreen)
   void pauseAllVideos() {
     _stopAllVideos();
+  }
+
+  // Метод для возобновления текущего видео при возврате на ленту
+  void resumeCurrentVideo() {
+    if (_reelKeys.containsKey(_currentIndex)) {
+      _reelKeys[_currentIndex]?.currentState?._playVideo();
+    }
   }
 
   @override
@@ -147,9 +160,19 @@ class FeedScreenState extends State<FeedScreen> {
                   scrollDirection: Axis.vertical,
                   itemCount: publishedProjects.length,
                   onPageChanged: (index) {
+                    // Останавливаем предыдущее видео
+                    if (_reelKeys.containsKey(_currentIndex)) {
+                      _reelKeys[_currentIndex]?.currentState?._pauseVideo();
+                    }
                     setState(() {
                       _currentIndex = index;
                     });
+                    // Запускаем новое видео
+                    if (_reelKeys.containsKey(index)) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        _reelKeys[index]?.currentState?._playVideo();
+                      });
+                    }
                   },
                   itemBuilder: (context, index) {
                     final project = publishedProjects[index];
@@ -236,15 +259,13 @@ class _ReelItemState extends State<_ReelItem> {
   VideoPlayerController? _videoPlayerController;
   bool _videoError = false;
   bool _isInitializing = false;
+  bool _showPauseIcon = false; // Для анимированной иконки паузы
   
   @override
   void initState() {
     super.initState();
-    // Всегда инициализируем видео, если оно есть
-    if (widget.project.videoUrl != null && 
-        widget.project.videoUrl!.isNotEmpty) {
-      _initializeVideoPlayer();
-    }
+    // НЕ инициализируем видео сразу - только при переключении на ленту
+    // Видео будет инициализировано в didUpdateWidget когда элемент станет текущим
   }
   
   @override
@@ -276,18 +297,19 @@ class _ReelItemState extends State<_ReelItem> {
   
   void _initializeVideoPlayer() async {
     if (_isInitializing || _videoError) {
-      print('Video initialization skipped: isInitializing=$_isInitializing, videoError=$_videoError');
+      return;
+    }
+    
+    // Инициализируем только если это текущий элемент
+    if (!widget.isCurrent) {
       return;
     }
     
     // videoUrl уже нормализован в модели Project
     final videoUrl = widget.project.videoUrl!;
     
-    print('Initializing video player with URL: $videoUrl');
-    
     // Проверяем URL
     if (!videoUrl.startsWith('http://') && !videoUrl.startsWith('https://')) {
-      print('Invalid video URL: $videoUrl');
       if (mounted) {
         setState(() {
           _videoError = true;
@@ -303,13 +325,14 @@ class _ReelItemState extends State<_ReelItem> {
         Uri.parse(videoUrl),
         videoPlayerOptions: VideoPlayerOptions(
           mixWithOthers: false,
+          allowBackgroundPlayback: false,
         ),
+        httpHeaders: {
+          'Range': 'bytes=0-',
+        },
       );
       
-      print('Video controller created, initializing...');
       await _videoPlayerController!.initialize();
-      print('Video initialized successfully');
-      
       _videoPlayerController!.setLooping(true);
       
       if (mounted) {
@@ -318,15 +341,10 @@ class _ReelItemState extends State<_ReelItem> {
         });
         // Автоматически запускаем видео если текущий элемент виден
         if (widget.isCurrent) {
-          print('Playing video (isCurrent=true)');
           _videoPlayerController!.play();
-        } else {
-          print('Video ready but not playing (isCurrent=false)');
         }
       }
     } catch (e) {
-      print('Error initializing video player: $e');
-      print('Video URL: $videoUrl');
       if (mounted) {
         setState(() {
           _videoError = true;
@@ -344,6 +362,42 @@ class _ReelItemState extends State<_ReelItem> {
     }
   }
 
+  void _playVideo() {
+    if (_videoPlayerController != null && _videoPlayerController!.value.isInitialized) {
+      _videoPlayerController!.play();
+    } else if (widget.project.videoUrl != null && 
+               widget.project.videoUrl!.isNotEmpty &&
+               !_isInitializing &&
+               !_videoError) {
+      _initializeVideoPlayer();
+    }
+  }
+
+  void _togglePlayPause() {
+    if (_videoPlayerController != null && _videoPlayerController!.value.isInitialized) {
+      if (_videoPlayerController!.value.isPlaying) {
+        _videoPlayerController!.pause();
+        // Показываем анимированную иконку паузы
+        setState(() {
+          _showPauseIcon = true;
+        });
+        // Скрываем через 1 секунду
+        Future.delayed(const Duration(milliseconds: 1000), () {
+          if (mounted) {
+            setState(() {
+              _showPauseIcon = false;
+            });
+          }
+        });
+      } else {
+        _videoPlayerController!.play();
+        setState(() {
+          _showPauseIcon = false;
+        });
+      }
+    }
+  }
+
   @override
   void dispose() {
     _videoPlayerController?.pause();
@@ -357,6 +411,12 @@ class _ReelItemState extends State<_ReelItem> {
 
     return GestureDetector(
       onDoubleTap: _toggleLike,
+      onTap: () {
+        // Пауза/воспроизведение по одному нажатию на видео
+        if (widget.project.videoUrl != null && widget.project.videoUrl!.isNotEmpty) {
+          _togglePlayPause();
+        }
+      },
       child: Container(
         width: size.width,
         height: size.height,
@@ -366,6 +426,24 @@ class _ReelItemState extends State<_ReelItem> {
           children: [
             // Основное медиа (видео или изображение)
             _buildMedia(),
+
+            // Анимированная иконка паузы
+            if (_showPauseIcon && widget.project.videoUrl != null && widget.project.videoUrl!.isNotEmpty)
+              Center(
+                child: AnimatedOpacity(
+                  opacity: _showPauseIcon ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 200),
+                  child: AnimatedScale(
+                    scale: _showPauseIcon ? 1.0 : 0.8,
+                    duration: const Duration(milliseconds: 200),
+                    child: const Icon(
+                      Icons.pause_circle_filled,
+                      size: 80,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
 
             // Градиент снизу для читаемости текста
             Positioned(

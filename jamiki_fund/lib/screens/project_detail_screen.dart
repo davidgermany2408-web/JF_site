@@ -263,6 +263,7 @@ class _ProjectAppBarState extends State<_ProjectAppBar> {
         return SliverAppBar(
           expandedHeight: 300,
           pinned: true,
+          automaticallyImplyLeading: false, // Убираем кнопку назад
           actions: authProvider.isAuthenticated
               ? [
                   IconButton(

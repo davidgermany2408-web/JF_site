@@ -51,6 +51,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Комментарии'),
+        automaticallyImplyLeading: false, // Убираем кнопку назад
       ),
       body: SafeArea(
         child: Consumer2<CommentProvider, AuthProvider>(

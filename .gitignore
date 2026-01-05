@@ -14,6 +14,9 @@ build/
 *.db
 *.sqlite
 *.sqlite3
+jamikifund.db
+backend/jamikifund.db
+**/jamikifund.db
 
 # Flask
 instance/
@@ -50,8 +53,11 @@ jamiki_fund/build/
 jamiki_fund/.env
 
 # Uploads
-backend/uploads/*
+backend/uploads/
+uploads/
+**/uploads/
 !backend/uploads/.gitkeep
+!uploads/.gitkeep
 
 # Logs
 *.log

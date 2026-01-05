@@ -17,9 +17,25 @@ JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "your-secret-key-change-in-producti
 JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
 JWT_EXPIRATION_HOURS = int(os.getenv("JWT_EXPIRATION_HOURS", "24"))
 
+# Проверка JWT_SECRET_KEY для production
+if ENVIRONMENT == "production":
+    if not JWT_SECRET_KEY or JWT_SECRET_KEY == "your-secret-key-change-in-production":
+        raise ValueError(
+            "JWT_SECRET_KEY must be set to a secure random string in production environment! "
+            "Generate one using: python -c 'import secrets; print(secrets.token_urlsafe(32))'"
+        )
+    if len(JWT_SECRET_KEY) < 32:
+        raise ValueError("JWT_SECRET_KEY must be at least 32 characters long in production!")
+
 # CORS - для разработки разрешаем все источники (без credentials)
 ALLOWED_ORIGINS_ENV = os.getenv("ALLOWED_ORIGINS", "*")
 if ALLOWED_ORIGINS_ENV == "*":
+    if ENVIRONMENT == "production":
+        # В production нельзя использовать "*" с credentials
+        raise ValueError(
+            "ALLOWED_ORIGINS cannot be '*' in production. "
+            "Please set specific origins in ALLOWED_ORIGINS environment variable."
+        )
     ALLOWED_ORIGINS = ["*"]
 else:
     ALLOWED_ORIGINS = [origin.strip() for origin in ALLOWED_ORIGINS_ENV.split(",")]

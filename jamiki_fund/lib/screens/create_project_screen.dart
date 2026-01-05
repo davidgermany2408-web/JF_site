@@ -220,6 +220,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Создать проект'),
+        automaticallyImplyLeading: false, // Убираем кнопку назад
       ),
       body: SafeArea(
         child: SingleChildScrollView(

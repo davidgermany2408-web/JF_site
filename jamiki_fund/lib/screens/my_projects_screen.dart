@@ -37,6 +37,7 @@ class _MyProjectsScreenState extends State<MyProjectsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Мои проекты'),
+        automaticallyImplyLeading: false, // Убираем кнопку назад
       ),
       body: SafeArea(
         child: Consumer2<AuthProvider, ProjectProvider>(

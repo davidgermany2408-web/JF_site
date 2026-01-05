@@ -205,6 +205,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Редактировать профиль'),
+        automaticallyImplyLeading: false, // Убираем кнопку назад
       ),
       body: SafeArea(
         child: SingleChildScrollView(

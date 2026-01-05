@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: jamikifund-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/jamikifund
+      - REDIS_URL=redis://redis:6379/0
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-change-me-in-production}
+      - ENVIRONMENT=development
+      - DEBUG=true
+      - ALLOWED_ORIGINS=*
+      - USE_MIGRATIONS=true
+      - PORT=8000
+    depends_on:
+      - db
+      - redis
+    volumes:
+      - ./backend:/app
+    restart: unless-stopped
+    networks:
+      - jamikifund-network
+
+  db:
+    image: postgres:15-alpine
+    container_name: jamikifund-db
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=jamikifund
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - jamikifund-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: jamikifund-redis
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+    networks:
+      - jamikifund-network
+
+volumes:
+  postgres_data:
+
+networks:
+  jamikifund-network:
+    driver: bridge
+

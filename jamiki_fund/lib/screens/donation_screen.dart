@@ -119,6 +119,7 @@ class _DonationScreenState extends State<DonationScreen> {
       appBar: AppBar(
         title: const Text('Поддержать проект'),
         backgroundColor: Colors.black,
+        automaticallyImplyLeading: false, // Убираем кнопку назад
         foregroundColor: Colors.white,
       ),
       backgroundColor: Colors.black,

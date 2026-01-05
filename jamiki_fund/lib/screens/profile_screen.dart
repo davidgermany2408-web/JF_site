@@ -35,6 +35,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Профиль'),
+        automaticallyImplyLeading: false, // Убираем кнопку назад
       ),
       body: SafeArea(
         child: Consumer2<AuthProvider, UserProvider>(

@@ -38,6 +38,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         title: const Text('Избранное'),
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
+        automaticallyImplyLeading: false, // Убираем кнопку назад
       ),
       backgroundColor: Colors.black,
       body: SafeArea(

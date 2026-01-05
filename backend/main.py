@@ -1,5 +1,7 @@
 """Основной файл FastAPI приложения"""
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Query, WebSocket, WebSocketDisconnect, Request, Header
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import JSONResponse, HTMLResponse, StreamingResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.templating import Jinja2Templates
@@ -9,9 +11,13 @@ import logging
 import os
 import json
 from datetime import datetime
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
 
 from config import ALLOWED_ORIGINS, ENVIRONMENT
 from database import get_db, init_db, check_db_connection
+from middleware import global_exception_handler, validation_exception_handler, http_exception_handler
 from models_db import ProjectDB, UserDB, CommentDB, DonationDB, LikeDB, SessionDB, MediaDB, FavoriteDB  # Импорт всех моделей для регистрации в Base.metadata
 from schemas import (
     UserRegister, UserLogin, UserResponse, UserUpdate,
@@ -26,11 +32,28 @@ from utils import hash_password, verify_password, create_jwt_token, verify_jwt_t
 from config import MAX_FILE_SIZE, ALLOWED_IMAGE_TYPES, ALLOWED_VIDEO_TYPES
 
 # Настройка логирования
-logging.basicConfig(level=logging.INFO)
+if ENVIRONMENT == "production":
+    logging.basicConfig(
+        level=logging.WARNING,  # В production логируем только предупреждения и ошибки
+        format='{"time": "%(asctime)s", "level": "%(levelname)s", "message": "%(message)s", "module": "%(name)s"}',
+        datefmt='%Y-%m-%d %H:%M:%S'
+    )
+else:
+    logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 # Создание приложения
 app = FastAPI(title="JamikiFund API", version="1.0.0")
+
+# Rate Limiting
+limiter = Limiter(key_func=get_remote_address)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# Глобальные обработчики ошибок
+app.add_exception_handler(Exception, global_exception_handler)
+app.add_exception_handler(RequestValidationError, validation_exception_handler)
+app.add_exception_handler(StarletteHTTPException, http_exception_handler)
 
 # CORS
 app.add_middleware(
@@ -51,11 +74,32 @@ active_connections: List[WebSocket] = []
 @app.on_event("startup")
 async def startup_event():
     """Инициализация при старте"""
-    logger.info("Starting JamikiFund API...")
+    logger.info(f"Starting JamikiFund API in {ENVIRONMENT} mode...")
+    
+    # Проверка конфигурации для production
+    if ENVIRONMENT == "production":
+        logger.info("Production mode: Security checks enabled")
+        if ALLOWED_ORIGINS == ["*"]:
+            logger.warning("WARNING: CORS is set to '*' in production! This is insecure.")
+    
     # Инициализация БД
-    init_db()
+    try:
+        init_db()
+        logger.info("Database initialized successfully")
+    except Exception as e:
+        logger.error(f"Failed to initialize database: {e}")
+        raise
+    
     # Подключение к Redis
-    cache_service = await get_cache_service()
+    try:
+        cache_service = await get_cache_service()
+        if await cache_service.ping():
+            logger.info("Redis connection established")
+        else:
+            logger.warning("Redis connection failed, caching disabled")
+    except Exception as e:
+        logger.warning(f"Redis connection error: {e}, continuing without cache")
+    
     logger.info("Application started successfully")
 
 
@@ -97,7 +141,8 @@ async def health(db: Session = Depends(get_db)):
 # ==================== Аутентификация ====================
 
 @app.post("/api/v1/auth/register", response_model=UserResponse)
-async def register(user_data: UserRegister, db: Session = Depends(get_db)):
+@limiter.limit("10/minute")  # 10 регистраций в минуту
+async def register(request: Request, user_data: UserRegister, db: Session = Depends(get_db)):
     """Регистрация нового пользователя"""
     # Проверка существующего пользователя
     existing_user = DatabaseService.get_user_by_email(db, user_data.email)
@@ -112,7 +157,8 @@ async def register(user_data: UserRegister, db: Session = Depends(get_db)):
 
 
 @app.post("/api/v1/auth/login")
-async def login(login_data: UserLogin, db: Session = Depends(get_db)):
+@limiter.limit("5/minute")  # 5 попыток входа в минуту для защиты от брутфорса
+async def login(request: Request, login_data: UserLogin, db: Session = Depends(get_db)):
     """Вход пользователя"""
     user = DatabaseService.get_user_by_email(db, login_data.email)
     if not user or not verify_password(login_data.password, user.password_hash):
@@ -307,6 +353,22 @@ async def get_projects(
     return result
 
 
+@app.get("/api/v1/projects/mine", response_model=List[ProjectResponse])
+@limiter.limit("60/minute")  # 60 запросов в минуту
+async def get_my_projects(
+    request: Request,
+    token: str = Query(...),
+    db: Session = Depends(get_db)
+):
+    """Получить проекты пользователя"""
+    session = DatabaseService.get_session(db, token, update_activity=True)
+    if not session:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    
+    projects = DatabaseService.get_user_projects(db, session.user_id)
+    return [ProjectResponse.from_orm(p) for p in projects]
+
+
 @app.get("/api/v1/projects/{project_id}", response_model=ProjectResponse)
 async def get_project(project_id: str, db: Session = Depends(get_db)):
     """Получить проект по ID (с кэшированием)"""
@@ -332,7 +394,8 @@ async def get_project(project_id: str, db: Session = Depends(get_db)):
 
 
 @app.post("/api/v1/projects", response_model=ProjectResponse)
-async def create_project(project_data: ProjectCreate, db: Session = Depends(get_db)):
+@limiter.limit("10/hour")  # 10 проектов в час на IP
+async def create_project(request: Request, project_data: ProjectCreate, db: Session = Depends(get_db)):
     """Создать новый проект (инвалидирует кэш)"""
     project_dict = project_data.dict(exclude_unset=True)
     
@@ -360,17 +423,6 @@ async def create_project(project_data: ProjectCreate, db: Session = Depends(get_
     })
     
     return ProjectResponse.from_orm(project)
-
-
-@app.get("/api/v1/projects/mine", response_model=List[ProjectResponse])
-async def get_my_projects(token: str = Query(...), db: Session = Depends(get_db)):
-    """Получить проекты пользователя"""
-    session = DatabaseService.get_session(db, token)
-    if not session:
-        raise HTTPException(status_code=401, detail="Invalid token")
-    
-    projects = DatabaseService.get_user_projects(db, session.user_id)
-    return [ProjectResponse.from_orm(p) for p in projects]
 
 
 @app.put("/api/v1/admin/projects/{project_id}/moderate", response_model=ProjectResponse)
@@ -588,7 +640,8 @@ async def support_project(project_id: str, donation_data: DonationCreate, db: Se
 # ==================== Загрузка файлов ====================
 
 @app.post("/api/v1/upload/file")
-async def upload_file(file: UploadFile = File(...), db: Session = Depends(get_db)):
+@limiter.limit("20/hour")  # 20 загрузок в час на IP
+async def upload_file(request: Request, file: UploadFile = File(...), db: Session = Depends(get_db)):
     """Универсальный endpoint для загрузки любых файлов в БД"""
     # Определяем тип файла по content_type
     content_type = file.content_type or "application/octet-stream"
@@ -640,7 +693,8 @@ async def upload_file(file: UploadFile = File(...), db: Session = Depends(get_db
     return {"url": f"/api/v1/media/{media.id}", "filename": filename, "media_id": media.id, "file_type": file_type}
 
 @app.post("/api/v1/upload/image")
-async def upload_image(file: UploadFile = File(...), db: Session = Depends(get_db)):
+@limiter.limit("20/hour")  # 20 загрузок изображений в час
+async def upload_image(request: Request, file: UploadFile = File(...), db: Session = Depends(get_db)):
     """Загрузить изображение в БД"""
     if file.content_type not in ALLOWED_IMAGE_TYPES:
         raise HTTPException(status_code=400, detail="Invalid file type")
@@ -673,7 +727,8 @@ async def upload_image(file: UploadFile = File(...), db: Session = Depends(get_d
 
 
 @app.post("/api/v1/upload/video")
-async def upload_video(file: UploadFile = File(...), db: Session = Depends(get_db)):
+@limiter.limit("10/hour")  # 10 загрузок видео в час (видео больше по размеру)
+async def upload_video(request: Request, file: UploadFile = File(...), db: Session = Depends(get_db)):
     """Загрузить видео в БД"""
     # Проверка типа файла (более гибкая проверка)
     content_type = file.content_type or ""

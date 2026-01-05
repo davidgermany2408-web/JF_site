@@ -134,6 +134,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false, // Убираем кнопку назад
         title: TextField(
           controller: _searchController,
           autofocus: false,
@@ -330,62 +331,58 @@ class _SearchScreenState extends State<SearchScreen> {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      SizedBox(
-                        height: 42,
-                        child: ListView.builder(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: _sortOptions.length,
-                          itemBuilder: (context, index) {
-                            final option = _sortOptions[index];
-                            final isSelected = _sortBy == option['value'];
-                            return Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: InkWell(
-                                onTap: () {
-                                  setState(() {
-                                    _sortBy = option['value']!;
-                                  });
-                                },
-                                borderRadius: BorderRadius.circular(20),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                  decoration: BoxDecoration(
-                                    gradient: isSelected
-                                        ? const LinearGradient(
-                                            colors: [Color(0xFF33F0FA), Color(0xFF003650)],
-                                          )
-                                        : null,
-                                    color: isSelected ? null : Colors.grey[700],
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(
-                                      color: isSelected ? const Color(0xFF33F0FA) : Colors.grey[600]!,
-                                      width: 1,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        _getSortIcon(option['icon']!),
-                                        size: 16,
-                                        color: isSelected ? Colors.white : Colors.grey[400],
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        option['label']!,
-                                        style: TextStyle(
-                                          color: isSelected ? Colors.white : Colors.grey[300],
-                                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                    ],
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: _sortOptions.map((option) {
+                          final isSelected = _sortBy == option['value'];
+                          return Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  _sortBy = option['value']!;
+                                });
+                              },
+                              borderRadius: BorderRadius.circular(20),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                decoration: BoxDecoration(
+                                  gradient: isSelected
+                                      ? const LinearGradient(
+                                          colors: [Color(0xFF33F0FA), Color(0xFF003650)],
+                                        )
+                                      : null,
+                                  color: isSelected ? null : Colors.grey[700],
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: isSelected ? const Color(0xFF33F0FA) : Colors.grey[600]!,
+                                    width: 1,
                                   ),
                                 ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      _getSortIcon(option['icon']!),
+                                      size: 16,
+                                      color: isSelected ? Colors.white : Colors.grey[400],
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      option['label']!,
+                                      style: TextStyle(
+                                        color: isSelected ? Colors.white : Colors.grey[300],
+                                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            );
-                          },
-                        ),
+                            ),
+                          );
+                        }).toList(),
                       ),
                       const SizedBox(height: 16),
                       // Статистика результатов

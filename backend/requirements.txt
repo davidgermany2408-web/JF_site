@@ -11,7 +11,7 @@ python-multipart==0.0.6
 websockets==11.0.3
 sqlalchemy==2.0.20
 alembic==1.11.1
-psycopg2-binary==2.9.7
+psycopg2-binary==2.9.9
 asyncpg==0.28.0
 redis==5.0.1
 hiredis==2.3.2
@@ -20,3 +20,4 @@ bleach==6.1.0
 pytest==7.4.3
 pytest-asyncio==0.21.1
 httpx==0.25.2
+slowapi==0.1.9

@@ -56,30 +56,10 @@ class _MainScreenState extends State<MainScreen> {
           canPop: false, // Предотвращаем выход из приложения при нажатии кнопки назад
           onPopInvoked: (didPop) async {
             if (didPop) return;
-            // Показываем диалог подтверждения выхода
-            final shouldExit = await showDialog<bool>(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: const Text('Выход из приложения'),
-                content: const Text('Вы действительно хотите выйти из приложения?'),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(false),
-                    child: const Text('Отмена'),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(true),
-                    child: const Text('Выйти'),
-                  ),
-                ],
-              ),
-            );
-            if (shouldExit == true && context.mounted) {
-              // Выходим из приложения только если пользователь подтвердил
-              // НЕ выходим из аккаунта!
-            }
+            // Просто игнорируем нажатие кнопки назад - не выходим из приложения и не выходим из аккаунта
           },
           child: Scaffold(
+            appBar: null, // Убираем AppBar чтобы не было стрелки назад
             body: IndexedStack(
               index: _currentIndex,
               children: _screens,
@@ -103,6 +83,12 @@ class _MainScreenState extends State<MainScreen> {
                   // Останавливаем видео при переключении страниц
                   if (_currentIndex == 0 && index != 0) {
                     _feedScreenKey.currentState?.pauseAllVideos();
+                  }
+                  // Запускаем видео при переключении на ленту
+                  if (index == 0 && _currentIndex != 0) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      _feedScreenKey.currentState?.resumeCurrentVideo();
+                    });
                   }
                   setState(() {
                     _currentIndex = index;
