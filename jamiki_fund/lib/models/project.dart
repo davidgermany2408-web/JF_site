@@ -118,6 +118,7 @@ class Project {
   final String? creatorAvatar;
   final bool isPublished;
   final String moderationStatus;
+  final String? moderationNotes;
   final int likesCount;
   final int commentsCount;
   final int supportersCount;
@@ -137,9 +138,10 @@ class Project {
     required this.creatorId,
     this.creatorName,
     this.creatorAvatar,
-    required this.isPublished,
-    required this.moderationStatus,
-    required this.likesCount,
+      required this.isPublished,
+      required this.moderationStatus,
+      this.moderationNotes,
+      required this.likesCount,
     required this.commentsCount,
     required this.supportersCount,
     this.deadline,
@@ -166,6 +168,7 @@ class Project {
       creatorAvatar: json['creator_avatar'] as String?,
       isPublished: json['is_published'] as bool,
       moderationStatus: json['moderation_status'] as String,
+      moderationNotes: json['moderation_notes'] as String?,
       likesCount: json['likes_count'] as int,
       commentsCount: json['comments_count'] as int,
       supportersCount: json['supporters_count'] as int,
@@ -190,6 +193,7 @@ class Project {
       'creator_avatar': creatorAvatar,
       'is_published': isPublished,
       'moderation_status': moderationStatus,
+      'moderation_notes': moderationNotes,
       'likes_count': likesCount,
       'comments_count': commentsCount,
       'supporters_count': supportersCount,

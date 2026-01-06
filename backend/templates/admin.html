@@ -233,6 +233,45 @@
             padding-top: 20px;
             border-top: 1px solid #eee;
         }
+        .rejection-reason-modal {
+            display: none;
+            position: fixed;
+            z-index: 2000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.6);
+        }
+        .rejection-reason-content {
+            background-color: #fff;
+            margin: 15% auto;
+            padding: 30px;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 500px;
+        }
+        .rejection-reason-content h3 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+        .rejection-reason-content textarea {
+            width: 100%;
+            min-height: 120px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: inherit;
+            font-size: 14px;
+            resize: vertical;
+            margin-bottom: 15px;
+        }
+        .rejection-reason-content .button-group {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
     </style>
 </head>
 <body>
@@ -310,7 +349,7 @@
                             <button class="btn btn-success" onclick="moderateProject('{{ project.id }}', 'approved')">
                                 Одобрить
                             </button>
-                            <button class="btn btn-warning" onclick="moderateProject('{{ project.id }}', 'rejected')">
+                            <button class="btn btn-warning" onclick="moderateProject('{{ project.id }}', 'rejected')" title="Отклонить проект с указанием причины">
                                 Отклонить
                             </button>
                             {% endif %}
@@ -333,6 +372,19 @@
                 <span class="close" onclick="closeModal()">&times;</span>
             </div>
             <div id="modalBody"></div>
+        </div>
+    </div>
+
+    <!-- Modal для ввода причины отклонения -->
+    <div id="rejectionReasonModal" class="rejection-reason-modal">
+        <div class="rejection-reason-content">
+            <h3>Причина отклонения проекта</h3>
+            <p style="color: #666; margin-bottom: 15px;">Укажите причину отклонения проекта. Эта информация будет видна автору проекта.</p>
+            <textarea id="rejectionReason" placeholder="Введите причину отклонения проекта..."></textarea>
+            <div class="button-group">
+                <button class="btn btn-warning" onclick="closeRejectionReasonModal()">Отмена</button>
+                <button class="btn btn-danger" onclick="confirmRejection()">Отклонить проект</button>
+            </div>
         </div>
     </div>
 
@@ -442,7 +494,7 @@
                         <button class="btn btn-success" onclick="moderateProject('${project.id}', 'approved'); closeModal();">
                             Одобрить проект
                         </button>
-                        <button class="btn btn-warning" onclick="moderateProject('${project.id}', 'rejected'); closeModal();">
+                        <button class="btn btn-warning" onclick="closeModal(); moderateProject('${project.id}', 'rejected');" title="Отклонить проект с указанием причины">
                             Отклонить проект
                         </button>
                     </div>
@@ -463,18 +515,40 @@
             document.getElementById('projectModal').style.display = 'none';
         }
 
-        window.onclick = function(event) {
-            const modal = document.getElementById('projectModal');
-            if (event.target == modal) {
-                closeModal();
-            }
+
+        let currentProjectId = null;
+        let currentStatus = null;
+
+        function showRejectionReasonModal(projectId) {
+            currentProjectId = projectId;
+            currentStatus = 'rejected';
+            document.getElementById('rejectionReasonModal').style.display = 'block';
+            document.getElementById('rejectionReason').value = '';
+            document.getElementById('rejectionReason').focus();
+        }
+
+        function closeRejectionReasonModal() {
+            document.getElementById('rejectionReasonModal').style.display = 'none';
+            currentProjectId = null;
+            currentStatus = null;
         }
 
         async function moderateProject(projectId, status) {
-            if (!confirm(`Вы уверены, что хотите ${status === 'approved' ? 'одобрить' : 'отклонить'} этот проект?`)) {
+            // Если отклоняем, показываем модальное окно для ввода причины
+            if (status === 'rejected') {
+                showRejectionReasonModal(projectId);
                 return;
             }
 
+            // Для одобрения используем стандартный confirm
+            if (!confirm(`Вы уверены, что хотите одобрить этот проект?`)) {
+                return;
+            }
+
+            await submitModeration(projectId, status, null);
+        }
+
+        async function submitModeration(projectId, status, notes) {
             try {
                 const response = await fetch(`/api/v1/admin/projects/${projectId}/moderate`, {
                     method: 'PUT',
@@ -483,12 +557,13 @@
                     },
                     body: JSON.stringify({
                         status: status,
-                        notes: status === 'rejected' ? 'Отклонено администратором' : null
+                        notes: notes || null
                     })
                 });
 
                 if (response.ok) {
                     alert(`Проект успешно ${status === 'approved' ? 'одобрен' : 'отклонен'}`);
+                    closeRejectionReasonModal();
                     location.reload();
                 } else {
                     const error = await response.json();
@@ -497,6 +572,27 @@
             } catch (error) {
                 console.error('Error:', error);
                 alert('Ошибка при модерации проекта');
+            }
+        }
+
+        async function confirmRejection() {
+            const reason = document.getElementById('rejectionReason').value.trim();
+            if (!reason) {
+                alert('Пожалуйста, укажите причину отклонения проекта');
+                return;
+            }
+            await submitModeration(currentProjectId, 'rejected', reason);
+        }
+
+        // Закрытие модального окна при клике вне его
+        window.onclick = function(event) {
+            const projectModal = document.getElementById('projectModal');
+            const rejectionModal = document.getElementById('rejectionReasonModal');
+            if (event.target == projectModal) {
+                closeModal();
+            }
+            if (event.target == rejectionModal) {
+                closeRejectionReasonModal();
             }
         }
 

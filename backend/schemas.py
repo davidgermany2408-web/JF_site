@@ -83,6 +83,7 @@ class ProjectResponse(BaseModel):
     creator_avatar: Optional[str] = None
     is_published: bool
     moderation_status: str
+    moderation_notes: Optional[str] = None
     likes_count: int
     comments_count: int
     supporters_count: int
