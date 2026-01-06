@@ -8,7 +8,7 @@ class CommentService {
 
   Future<List<Comment>> getComments(String projectId) async {
     try {
-      final response = await _dio.get('/api/v1/comments/$projectId');
+      final response = await _dio.get('/api/v1/projects/$projectId/comments');
       final List<dynamic> data = response.data as List<dynamic>;
       return data.map((json) => Comment.fromJson(json as Map<String, dynamic>)).toList();
     } catch (e) {
@@ -16,17 +16,23 @@ class CommentService {
     }
   }
 
-  Future<Comment> createComment({
+  Future<Comment> addComment({
     required String projectId,
     required String userId,
     required String userName,
     required String content,
+    String? token,
   }) async {
     try {
+      final queryParams = <String, dynamic>{};
+      if (token != null) {
+        queryParams['token'] = token;
+      }
+
       final response = await _dio.post(
-        '/api/v1/comments',
+        '/api/v1/projects/$projectId/comments',
+        queryParameters: queryParams,
         data: {
-          'project_id': projectId,
           'user_id': userId,
           'user_name': userName,
           'content': content,
@@ -38,7 +44,5 @@ class CommentService {
     }
   }
 }
-
-
 
 

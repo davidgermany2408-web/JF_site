@@ -36,7 +36,13 @@ class Env {
   
   static Future<void> load() async {
     try {
-      await dotenv.load(fileName: '.env');
+      // Загружаем .env с таймаутом, чтобы не блокировать запуск
+      await dotenv.load(fileName: '.env').timeout(
+        const Duration(seconds: 2),
+        onTimeout: () {
+          print('Warning: .env file loading timeout, using default values');
+        },
+      );
     } catch (e) {
       // Если файл .env не найден, используем значения по умолчанию
       print('Warning: .env file not found, using default values');

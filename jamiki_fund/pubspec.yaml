@@ -34,6 +34,7 @@ dependencies:
   
   # Video - временно закомментированы из-за проблем с Gradle
   video_player: ^2.8.2
+  flutter_cache_manager: ^3.3.1
   
   # Notifications - временно закомментированы из-за проблем с зависимостями
   # firebase_core: ^2.24.2
@@ -57,6 +58,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.0
+  flutter_launcher_icons: ^0.13.1
 
 dependency_overrides:
   package_info_plus: ^8.0.0
@@ -67,3 +69,12 @@ flutter:
   assets:
     - .env
     - assets/images/
+    - assets/waiting/
+    - assets/icon/
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon/icon_jf.png"
+  adaptive_icon_background: "#003650"
+  adaptive_icon_foreground: "assets/icon/icon_jf.png"

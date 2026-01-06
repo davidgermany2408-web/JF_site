@@ -7,7 +7,6 @@ import '../models/project.dart';
 import '../widgets/loading_animation.dart';
 import 'project_detail_screen.dart';
 import 'create_project_screen.dart';
-import '../theme/app_theme.dart';
 
 class MyProjectsScreen extends StatefulWidget {
   const MyProjectsScreen({super.key});
@@ -344,4 +343,3 @@ class _MyProjectCard extends StatelessWidget {
     );
   }
 }
-

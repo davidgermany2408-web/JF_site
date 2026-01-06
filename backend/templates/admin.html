@@ -337,33 +337,73 @@
     </div>
 
     <script>
+        // Функция для получения полного URL медиа-файла
+        function getMediaUrl(url) {
+            if (!url) return null;
+            // Если URL уже полный (начинается с http/https), возвращаем как есть
+            if (url.startsWith('http://') || url.startsWith('https://')) {
+                return url;
+            }
+            // Если URL относительный, добавляем текущий origin
+            const baseUrl = window.location.origin;
+            // Убираем начальный слеш если есть, чтобы избежать двойных слешей
+            const cleanUrl = url.startsWith('/') ? url : '/' + url;
+            return baseUrl + cleanUrl;
+        }
+
         async function viewProject(projectId) {
             try {
                 const response = await fetch(`/api/v1/projects/${projectId}`);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
                 const project = await response.json();
                 
                 let imagesHtml = '';
                 if (project.image_urls && project.image_urls.length > 0) {
                     imagesHtml = '<div class="project-images"><h3>Изображения</h3>';
-                    project.image_urls.forEach(url => {
-                        const fullUrl = url.startsWith('http') ? url : `http://localhost:8000${url}`;
-                        imagesHtml += `<img src="${fullUrl}" alt="Project image" style="max-width: 300px; margin: 5px;">`;
+                    project.image_urls.forEach((url, index) => {
+                        const fullUrl = getMediaUrl(url);
+                        console.log(`Image ${index} URL:`, url, '-> Full URL:', fullUrl);
+                        if (fullUrl) {
+                            imagesHtml += `<img src="${fullUrl}" alt="Project image ${index + 1}" style="max-width: 300px; margin: 5px; cursor: pointer; border: 1px solid #ddd; border-radius: 4px;" onclick="window.open('${fullUrl}', '_blank')" onerror="console.error('Image load error:', '${fullUrl}'); this.style.border='2px solid red'; this.alt='Ошибка загрузки: ${fullUrl}'">`;
+                        } else {
+                            imagesHtml += `<p style="color: #f59e0b; margin: 5px;">Не удалось загрузить изображение: ${url}</p>`;
+                        }
                     });
                     imagesHtml += '</div>';
+                } else {
+                    imagesHtml = '<div class="project-detail"><h3>Изображения</h3><p style="color: #999;">Изображения отсутствуют</p></div>';
                 }
                 
                 let videoHtml = '';
                 if (project.video_url && project.video_url.trim() !== '') {
-                    const videoUrl = project.video_url.startsWith('http') ? project.video_url : `http://localhost:8000${project.video_url}`;
-                    videoHtml = `
-                    <div class="project-detail">
-                        <h3>Видео</h3>
-                        <video controls style="max-width: 100%; max-height: 400px;">
-                            <source src="${videoUrl}" type="video/mp4">
-                            Ваш браузер не поддерживает видео.
-                        </video>
-                    </div>
-                    `;
+                    const videoUrl = getMediaUrl(project.video_url);
+                    console.log('Video URL:', project.video_url, '-> Full URL:', videoUrl);
+                    if (videoUrl) {
+                        videoHtml = `
+                        <div class="project-detail">
+                            <h3>Видео</h3>
+                            <video controls style="max-width: 100%; max-height: 400px;" onerror="console.error('Video load error:', this.error); this.parentElement.innerHTML += '<p style=\\'color: red;\\'>Ошибка загрузки видео. <a href=\\'${videoUrl}\\' target=\\'_blank\\'>Попробовать открыть напрямую</a></p>'">
+                                <source src="${videoUrl}" type="video/mp4">
+                                Ваш браузер не поддерживает видео.
+                            </video>
+                            <p style="margin-top: 10px; color: #666; font-size: 12px;">
+                                <a href="${videoUrl}" target="_blank" style="color: #2563eb;">Открыть видео в новой вкладке</a>
+                            </p>
+                            <p style="margin-top: 5px; color: #999; font-size: 11px;">
+                                URL: ${videoUrl}
+                            </p>
+                        </div>
+                        `;
+                    } else {
+                        videoHtml = `
+                        <div class="project-detail">
+                            <h3>Видео</h3>
+                            <p style="color: #f59e0b;">Не удалось сформировать URL для видео: ${project.video_url}</p>
+                        </div>
+                        `;
+                    }
                 }
                 
                 const html = `
@@ -413,8 +453,9 @@
                 document.getElementById('modalBody').innerHTML = html;
                 document.getElementById('projectModal').style.display = 'block';
             } catch (error) {
-                console.error('Error:', error);
-                alert('Ошибка при загрузке проекта');
+                console.error('Error loading project:', error);
+                console.error('Project data:', project);
+                alert('Ошибка при загрузке проекта: ' + error.message);
             }
         }
 

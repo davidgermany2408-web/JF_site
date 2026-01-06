@@ -201,4 +201,3 @@ class Project {
 
   double get progress => goal > 0 ? (current / goal * 100).clamp(0, 100) : 0;
 }
-

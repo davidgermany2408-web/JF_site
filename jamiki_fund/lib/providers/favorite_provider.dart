@@ -1,22 +1,16 @@
 import 'package:flutter/foundation.dart';
 import '../models/project.dart';
 import '../services/project_service.dart';
-import '../providers/auth_provider.dart';
 
 class FavoriteProvider with ChangeNotifier {
   final ProjectService _projectService = ProjectService();
   List<Project> _favorites = [];
-  Set<String> _favoriteIds = {}; // Для быстрой проверки
   bool _isLoading = false;
   String? _error;
 
   List<Project> get favorites => _favorites;
   bool get isLoading => _isLoading;
   String? get error => _error;
-  
-  bool isFavorite(String projectId) {
-    return _favoriteIds.contains(projectId);
-  }
 
   Future<void> loadFavorites(String token) async {
     _isLoading = true;
@@ -25,12 +19,10 @@ class FavoriteProvider with ChangeNotifier {
 
     try {
       _favorites = await _projectService.getFavorites(token);
-      _favoriteIds = _favorites.map((p) => p.id).toSet();
       _error = null;
     } catch (e) {
       _error = e.toString();
       _favorites = [];
-      _favoriteIds = {};
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -41,23 +33,15 @@ class FavoriteProvider with ChangeNotifier {
     try {
       final isFavorite = await _projectService.toggleFavorite(projectId, token);
       
-      if (isFavorite) {
-        // Добавляем в избранное
-        if (!_favoriteIds.contains(projectId)) {
-          // Загружаем проект для добавления в список
-          try {
-            final project = await _projectService.getProject(projectId);
-            _favorites.insert(0, project);
-            _favoriteIds.add(projectId);
-          } catch (e) {
-            // Если не удалось загрузить проект, просто добавляем ID
-            _favoriteIds.add(projectId);
-          }
-        }
-      } else {
-        // Удаляем из избранного
+      // Обновляем локальный список избранного
+      final isCurrentlyFavorite = _favorites.any((p) => p.id == projectId);
+      if (isFavorite && !isCurrentlyFavorite) {
+        // Добавляем проект в избранное
+        final project = await _projectService.getProject(projectId);
+        _favorites.add(project);
+      } else if (!isFavorite && isCurrentlyFavorite) {
+        // Удаляем проект из избранного
         _favorites.removeWhere((p) => p.id == projectId);
-        _favoriteIds.remove(projectId);
       }
       
       notifyListeners();
@@ -69,25 +53,17 @@ class FavoriteProvider with ChangeNotifier {
     }
   }
 
-  Future<void> checkFavorite(String projectId, String token) async {
+  Future<bool> checkFavoriteStatus(String projectId, String token) async {
     try {
-      final isFavorite = await _projectService.isFavorite(projectId, token);
-      if (isFavorite) {
-        _favoriteIds.add(projectId);
-      } else {
-        _favoriteIds.remove(projectId);
-      }
-      notifyListeners();
+      return await _projectService.isFavorite(projectId, token);
     } catch (e) {
-      // Игнорируем ошибки при проверке
+      return false;
     }
   }
 
-  void clear() {
-    _favorites = [];
-    _favoriteIds = {};
-    _error = null;
-    notifyListeners();
+  bool isFavorite(String projectId) {
+    return _favorites.any((p) => p.id == projectId);
   }
 }
+
 

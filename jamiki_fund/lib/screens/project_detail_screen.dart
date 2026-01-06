@@ -201,12 +201,12 @@ class _ProjectAppBarState extends State<_ProjectAppBar> {
       } else {
         // Проверяем на сервере
         try {
-          final isFavorite = await favoriteProvider.checkFavorite(
+          final isFavorite = await favoriteProvider.checkFavoriteStatus(
             widget.project.id,
             authProvider.token!,
           );
           setState(() {
-            _isFavorite = favoriteProvider.isFavorite(widget.project.id);
+            _isFavorite = isFavorite;
           });
         } catch (e) {
           // Игнорируем ошибки
@@ -274,8 +274,8 @@ class _ProjectAppBarState extends State<_ProjectAppBar> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : Icon(
-                            _isFavorite ? Icons.favorite : Icons.favorite_border,
-                            color: _isFavorite ? Colors.red : Colors.white,
+                            _isFavorite ? Icons.bookmark : Icons.bookmark_border,
+                            color: _isFavorite ? Colors.amber : Colors.white,
                           ),
                     onPressed: _isLoading ? null : _toggleFavorite,
                   ),

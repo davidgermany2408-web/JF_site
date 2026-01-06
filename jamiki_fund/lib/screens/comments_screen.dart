@@ -41,6 +41,7 @@ class _CommentsScreenState extends State<CommentsScreen> {
           userId: authProvider.user!.id,
           userName: authProvider.user!.name,
           content: _commentController.text.trim(),
+          token: authProvider.token,
         );
 
     _commentController.clear();
@@ -56,18 +57,21 @@ class _CommentsScreenState extends State<CommentsScreen> {
       body: SafeArea(
         child: Consumer2<CommentProvider, AuthProvider>(
         builder: (context, commentProvider, authProvider, child) {
+          final comments = commentProvider.getCommentsForProject(widget.projectId);
+          final isLoading = commentProvider.isLoadingForProject(widget.projectId);
+          
           return Column(
             children: [
               Expanded(
-                child: commentProvider.isLoading && commentProvider.comments.isEmpty
+                child: isLoading && comments.isEmpty
                     ? const Center(child: CircularProgressIndicator())
-                    : commentProvider.comments.isEmpty
+                    : comments.isEmpty
                         ? const Center(child: Text('Нет комментариев'))
                         : ListView.builder(
                             padding: const EdgeInsets.all(8),
-                            itemCount: commentProvider.comments.length,
+                            itemCount: comments.length,
                             itemBuilder: (context, index) {
-                              final comment = commentProvider.comments[index];
+                              final comment = comments[index];
                               return _CommentCard(comment: comment);
                             },
                           ),
@@ -140,4 +144,3 @@ class _CommentCard extends StatelessWidget {
     }
   }
 }
-

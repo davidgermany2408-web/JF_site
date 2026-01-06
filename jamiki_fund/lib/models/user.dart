@@ -44,8 +44,28 @@ class User {
       'created_at': createdAt.toIso8601String(),
     };
   }
+
+  User copyWith({
+    String? id,
+    String? email,
+    String? name,
+    String? avatarUrl,
+    String? bio,
+    String? phone,
+    bool? isAdmin,
+    DateTime? createdAt,
+  }) {
+    return User(
+      id: id ?? this.id,
+      email: email ?? this.email,
+      name: name ?? this.name,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
+      bio: bio ?? this.bio,
+      phone: phone ?? this.phone,
+      isAdmin: isAdmin ?? this.isAdmin,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
 }
-
-
 
 

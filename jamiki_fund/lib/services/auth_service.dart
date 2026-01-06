@@ -54,7 +54,19 @@ class AuthService {
 
   Future<Map<String, dynamic>> checkSession(String token) async {
     try {
-      final response = await _dio.get(
+      // Используем отдельный Dio с коротким таймаутом для быстрой проверки сессии
+      final quickDio = Dio(BaseOptions(
+        baseUrl: Env.apiBaseUrl,
+        connectTimeout: const Duration(seconds: 5), // Короткий таймаут для быстрого запуска
+        receiveTimeout: const Duration(seconds: 5),
+        sendTimeout: const Duration(seconds: 5),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+      ));
+      
+      final response = await quickDio.get(
         '/api/v1/auth/session',
         queryParameters: {'token': token},
       );

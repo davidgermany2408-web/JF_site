@@ -20,7 +20,8 @@ class AuthProvider with ChangeNotifier {
 
   User? get user => _user;
   String? get token => _token;
-  bool get isAuthenticated => _token != null && _user != null;
+  // Считаем авторизованным, если есть токен (проверка пользователя идет в фоне)
+  bool get isAuthenticated => _token != null && _token!.isNotEmpty;
   bool get isLoading => _isLoading;
 
   void updateUser(User user) {
@@ -33,30 +34,50 @@ class AuthProvider with ChangeNotifier {
   }
 
   Future<void> _loadToken() async {
+    _isLoading = true;
+    notifyListeners();
+    
     try {
       _token = await _secureStorage.read(key: 'auth_token');
-      if (_token != null) {
-        try {
-          final sessionData = await _authService.checkSession(_token!);
-          if (sessionData['user'] != null) {
-            _user = User.fromJson(sessionData['user'] as Map<String, dynamic>);
-            notifyListeners();
-          } else {
-            // Если пользователь не найден, очищаем токен
-            _token = null;
-            await _secureStorage.delete(key: 'auth_token');
-          }
-        } catch (e) {
-          // Если сессия недействительна, удаляем токен
-          _token = null;
-          _user = null;
-          await _secureStorage.delete(key: 'auth_token');
-        }
+      if (_token != null && _token!.isNotEmpty) {
+        // Если токен есть, проверяем сессию быстро (с таймаутом)
+        // Если проверка успешна - показываем MainScreen, иначе WelcomeScreen
+        await _verifyTokenInBackground(_token!);
+      } else {
+        _isLoading = false;
+        notifyListeners();
       }
     } catch (e) {
       // Ошибка чтения из secure storage
       _token = null;
       _user = null;
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _verifyTokenInBackground(String token) async {
+    try {
+      final sessionData = await _authService.checkSession(token);
+      if (sessionData['user'] != null) {
+        _user = User.fromJson(sessionData['user'] as Map<String, dynamic>);
+        _isLoading = false;
+        notifyListeners();
+      } else {
+        // Если пользователь не найден, очищаем токен
+        _token = null;
+        _user = null;
+        await _secureStorage.delete(key: 'auth_token');
+        _isLoading = false;
+        notifyListeners();
+      }
+    } catch (e) {
+      // Если сессия недействительна или сервер недоступен, удаляем токен
+      _token = null;
+      _user = null;
+      await _secureStorage.delete(key: 'auth_token');
+      _isLoading = false;
+      notifyListeners();
     }
   }
 
@@ -131,4 +152,3 @@ class AuthProvider with ChangeNotifier {
     notifyListeners();
   }
 }
-

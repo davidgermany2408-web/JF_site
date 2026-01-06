@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:video_player/video_player.dart';
+import 'dart:io';
 import '../providers/project_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/comment_provider.dart';
@@ -14,6 +15,7 @@ import 'donation_screen.dart';
 import 'comments_screen.dart';
 import '../config/env.dart';
 import '../services/project_service.dart';
+import '../services/video_cache_service.dart';
 import '../widgets/loading_animation.dart';
 
 class FeedScreen extends StatefulWidget {
@@ -27,19 +29,43 @@ class FeedScreenState extends State<FeedScreen> {
   final PageController _pageController = PageController();
   int _currentIndex = 0;
   final Map<int, GlobalKey<_ReelItemState>> _reelKeys = {};
+  List<Project> _publishedProjects = [];
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<ProjectProvider>().loadProjects();
-      // Запускаем первое видео после загрузки проектов
-      Future.delayed(const Duration(milliseconds: 500), () {
-        if (_reelKeys.containsKey(0)) {
-          _reelKeys[0]?.currentState?._playVideo();
-        }
+      context.read<ProjectProvider>().loadProjects().then((_) {
+        // Предзагружаем первые несколько видео после загрузки проектов
+        _preloadNearbyVideos(0);
+        // Запускаем первое видео после загрузки проектов
+        Future.delayed(const Duration(milliseconds: 500), () {
+          if (_reelKeys.containsKey(0)) {
+            _reelKeys[0]?.currentState?._playVideo();
+          }
+        });
       });
     });
+  }
+
+  void _preloadNearbyVideos(int currentIndex, [List<Project>? projects]) {
+    // Если projects не передан, получаем из Provider
+    List<Project> projectsList;
+    if (projects != null) {
+      projectsList = projects;
+    } else {
+      final provider = Provider.of<ProjectProvider>(context, listen: false);
+      projectsList = provider.projects.where((p) => p.isPublished && p.moderationStatus == 'approved').toList();
+    }
+    
+    // Предзагружаем текущее видео и соседние (следующие 2)
+    final videoCacheService = VideoCacheService();
+    for (int i = currentIndex; i < currentIndex + 3 && i < projectsList.length; i++) {
+      final project = projectsList[i];
+      if (project.videoUrl != null && project.videoUrl!.isNotEmpty) {
+        videoCacheService.preloadVideo(project.videoUrl!);
+      }
+    }
   }
 
   @override
@@ -127,6 +153,9 @@ class FeedScreenState extends State<FeedScreen> {
           final publishedProjects = provider.projects
               .where((p) => p.isPublished && p.moderationStatus == 'approved')
               .toList();
+          
+          // Сохраняем список для предзагрузки
+          _publishedProjects = publishedProjects;
 
           if (publishedProjects.isEmpty) {
             return RefreshIndicator(
@@ -167,6 +196,8 @@ class FeedScreenState extends State<FeedScreen> {
                     setState(() {
                       _currentIndex = index;
                     });
+                    // Предзагружаем соседние видео
+                    _preloadNearbyVideos(index, _publishedProjects);
                     // Запускаем новое видео
                     if (_reelKeys.containsKey(index)) {
                       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -256,6 +287,7 @@ class _ReelItem extends StatefulWidget {
 class _ReelItemState extends State<_ReelItem> {
   bool _isLiked = false;
   final ProjectService _projectService = ProjectService();
+  final VideoCacheService _videoCacheService = VideoCacheService();
   VideoPlayerController? _videoPlayerController;
   bool _videoError = false;
   bool _isInitializing = false;
@@ -319,19 +351,41 @@ class _ReelItemState extends State<_ReelItem> {
     }
     
     _isInitializing = true;
+    if (mounted) {
+      setState(() {});
+    }
     
     try {
-      _videoPlayerController = VideoPlayerController.networkUrl(
-        Uri.parse(videoUrl),
-        videoPlayerOptions: VideoPlayerOptions(
-          mixWithOthers: false,
-          allowBackgroundPlayback: false,
-        ),
-        httpHeaders: {
-          'Range': 'bytes=0-',
-        },
-      );
+      // Пытаемся получить кэшированный файл
+      File? cachedFile = await _videoCacheService.getCachedVideoFile(videoUrl);
       
+      VideoPlayerController controller;
+      if (cachedFile != null && await cachedFile.exists()) {
+        // Используем кэшированный файл - загрузка будет мгновенной
+        controller = VideoPlayerController.file(
+          cachedFile,
+          videoPlayerOptions: VideoPlayerOptions(
+            mixWithOthers: false,
+            allowBackgroundPlayback: false,
+          ),
+        );
+      } else {
+        // Если кэша нет, загружаем из сети
+        controller = VideoPlayerController.networkUrl(
+          Uri.parse(videoUrl),
+          videoPlayerOptions: VideoPlayerOptions(
+            mixWithOthers: false,
+            allowBackgroundPlayback: false,
+          ),
+          httpHeaders: {
+            'Range': 'bytes=0-',
+          },
+        );
+        // Предзагружаем видео в кэш в фоне
+        _videoCacheService.preloadVideo(videoUrl);
+      }
+      
+      _videoPlayerController = controller;
       await _videoPlayerController!.initialize();
       _videoPlayerController!.setLooping(true);
       
@@ -345,6 +399,7 @@ class _ReelItemState extends State<_ReelItem> {
         }
       }
     } catch (e) {
+      print('Ошибка инициализации видео: $e');
       if (mounted) {
         setState(() {
           _videoError = true;
@@ -827,6 +882,7 @@ class _ReelItemState extends State<_ReelItem> {
         height: 50,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
+          color: Colors.black54,
           border: Border.all(color: Colors.white, width: 2),
           boxShadow: [
             BoxShadow(
@@ -835,19 +891,10 @@ class _ReelItemState extends State<_ReelItem> {
             ),
           ],
         ),
-        child: ClipOval(
-          child: widget.project.creatorAvatar != null
-              ? CachedNetworkImage(
-                  imageUrl: widget.project.creatorAvatar!.startsWith('http')
-                      ? widget.project.creatorAvatar!
-                      : '${Env.apiBaseUrl}${widget.project.creatorAvatar!}',
-                  fit: BoxFit.cover,
-                  errorWidget: (context, url, error) => const Icon(
-                    Icons.person,
-                    color: Colors.white,
-                  ),
-                )
-              : const Icon(Icons.person, color: Colors.white),
+        child: const Icon(
+          Icons.info_outline,
+          color: Colors.white,
+          size: 28,
         ),
       ),
     );

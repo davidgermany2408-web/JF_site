@@ -44,15 +44,15 @@ class _SearchScreenState extends State<SearchScreen> {
     'environment': 'Экология',
   };
 
-  final List<Map<String, String>> _sortOptions = [
-    {'value': 'newest', 'label': 'Новые', 'icon': 'newest'},
-    {'value': 'oldest', 'label': 'Старые', 'icon': 'oldest'},
-    {'value': 'popular', 'label': 'Популярные', 'icon': 'popular'},
-    {'value': 'goal_high', 'label': 'Высокая цель', 'icon': 'goal_high'},
-    {'value': 'goal_low', 'label': 'Низкая цель', 'icon': 'goal_low'},
-    {'value': 'progress_high', 'label': 'Больше собрано', 'icon': 'progress'},
-    {'value': 'deadline', 'label': 'По дедлайну', 'icon': 'deadline'},
-    {'value': 'supporters', 'label': 'Больше поддержавших', 'icon': 'supporters'},
+  final List<Map<String, dynamic>> _sortOptions = [
+    {'value': 'newest', 'label': 'Новые', 'icon': Icons.access_time, 'description': 'Сначала новые проекты'},
+    {'value': 'oldest', 'label': 'Старые', 'icon': Icons.history, 'description': 'Сначала старые проекты'},
+    {'value': 'popular', 'label': 'Популярные', 'icon': Icons.trending_up, 'description': 'По популярности'},
+    {'value': 'goal_high', 'label': 'Высокая цель', 'icon': Icons.arrow_upward, 'description': 'От высокой цели'},
+    {'value': 'goal_low', 'label': 'Низкая цель', 'icon': Icons.arrow_downward, 'description': 'От низкой цели'},
+    {'value': 'progress_high', 'label': 'Больше собрано', 'icon': Icons.percent, 'description': 'По сумме собранных средств'},
+    {'value': 'deadline', 'label': 'По дедлайну', 'icon': Icons.calendar_today, 'description': 'Ближайший дедлайн'},
+    {'value': 'supporters', 'label': 'Больше поддержавших', 'icon': Icons.people, 'description': 'По количеству поддержавших'},
   ];
 
   bool _showFilters = false;
@@ -130,11 +130,149 @@ class _SearchScreenState extends State<SearchScreen> {
     return filtered;
   }
 
+  void _showSortDialog() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.grey[900]!,
+              Colors.grey[800]!,
+            ],
+          ),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: Colors.grey[700]!, width: 1),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.sort, color: const Color(0xFF33F0FA), size: 24),
+                  const SizedBox(width: 12),
+                  const Text(
+                    'Сортировка',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.close, color: Colors.white),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+            ),
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                padding: const EdgeInsets.all(16),
+                itemCount: _sortOptions.length,
+                itemBuilder: (context, index) {
+                  final option = _sortOptions[index];
+                  final isSelected = _sortBy == option['value'];
+                  return InkWell(
+                    onTap: () {
+                      setState(() {
+                        _sortBy = option['value'] as String;
+                      });
+                      Navigator.pop(context);
+                    },
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        gradient: isSelected
+                            ? const LinearGradient(
+                                colors: [Color(0xFF33F0FA), Color(0xFF003650)],
+                              )
+                            : null,
+                        color: isSelected ? null : Colors.grey[800],
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isSelected ? const Color(0xFF33F0FA) : Colors.grey[700]!,
+                          width: isSelected ? 2 : 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: isSelected 
+                                  ? Colors.white.withOpacity(0.2) 
+                                  : Colors.grey[700],
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Icon(
+                              option['icon'] as IconData,
+                              color: isSelected ? Colors.white : Colors.grey[400],
+                              size: 24,
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  option['label'] as String,
+                                  style: TextStyle(
+                                    color: isSelected ? Colors.white : Colors.grey[200],
+                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  option['description'] as String,
+                                  style: TextStyle(
+                                    color: isSelected 
+                                        ? Colors.white.withOpacity(0.8) 
+                                        : Colors.grey[500],
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (isSelected)
+                            const Icon(
+                              Icons.check_circle,
+                              color: Colors.white,
+                              size: 24,
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        automaticallyImplyLeading: false, // Убираем кнопку назад
+        automaticallyImplyLeading: false,
         title: TextField(
           controller: _searchController,
           autofocus: false,
@@ -163,7 +301,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       _showFilters = !_showFilters;
                     });
                   },
-                  tooltip: 'Фильтры и сортировка',
+                  tooltip: 'Фильтры',
                 ),
               ],
             ),
@@ -228,7 +366,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
           return Column(
             children: [
-              // Панель фильтров
+              // Панель фильтров и сортировки
               if (_showFilters)
                 Container(
                   decoration: BoxDecoration(
@@ -315,74 +453,52 @@ class _SearchScreenState extends State<SearchScreen> {
                         ),
                       ),
                       const SizedBox(height: 20),
-                      // Сортировка
-                      Row(
-                        children: [
-                          Icon(Icons.sort, color: const Color(0xFF33F0FA), size: 20),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Сортировка:',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
+                      // Кнопка сортировки
+                      InkWell(
+                        onTap: _showSortDialog,
+                        child: Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF33F0FA), Color(0xFF003650)],
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: const Color(0xFF33F0FA),
+                              width: 2,
                             ),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: _sortOptions.map((option) {
-                          final isSelected = _sortBy == option['value'];
-                          return Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              onTap: () {
-                                setState(() {
-                                  _sortBy = option['value']!;
-                                });
-                              },
-                              borderRadius: BorderRadius.circular(20),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                decoration: BoxDecoration(
-                                  gradient: isSelected
-                                      ? const LinearGradient(
-                                          colors: [Color(0xFF33F0FA), Color(0xFF003650)],
-                                        )
-                                      : null,
-                                  color: isSelected ? null : Colors.grey[700],
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: isSelected ? const Color(0xFF33F0FA) : Colors.grey[600]!,
-                                    width: 1,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
+                          child: Row(
+                            children: [
+                              const Icon(Icons.sort, color: Colors.white, size: 24),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Icon(
-                                      _getSortIcon(option['icon']!),
-                                      size: 16,
-                                      color: isSelected ? Colors.white : Colors.grey[400],
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      option['label']!,
+                                    const Text(
+                                      'Сортировка',
                                       style: TextStyle(
-                                        color: isSelected ? Colors.white : Colors.grey[300],
-                                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      _sortOptions.firstWhere((opt) => opt['value'] == _sortBy)['label'] as String,
+                                      style: TextStyle(
                                         fontSize: 12,
+                                        color: Colors.white.withOpacity(0.8),
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                            ),
-                          );
-                        }).toList(),
+                              const Icon(Icons.arrow_forward_ios, color: Colors.white, size: 16),
+                            ],
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 16),
                       // Статистика результатов
@@ -440,29 +556,6 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
       ),
     );
-  }
-
-  IconData _getSortIcon(String iconType) {
-    switch (iconType) {
-      case 'newest':
-        return Icons.access_time;
-      case 'oldest':
-        return Icons.history;
-      case 'popular':
-        return Icons.trending_up;
-      case 'goal_high':
-        return Icons.arrow_upward;
-      case 'goal_low':
-        return Icons.arrow_downward;
-      case 'progress':
-        return Icons.percent;
-      case 'deadline':
-        return Icons.calendar_today;
-      case 'supporters':
-        return Icons.people;
-      default:
-        return Icons.sort;
-    }
   }
 
   String _getProjectsWord(int count) {
@@ -598,24 +691,18 @@ class _ProjectGridCard extends StatelessWidget {
                     children: [
                       Text(
                         '${project.progress.toStringAsFixed(0)}%',
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.grey[700],
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF33F0FA),
                         ),
                       ),
-                      Row(
-                        children: [
-                          Icon(Icons.favorite, size: 14, color: Colors.red[400]),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${project.likesCount}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey[600],
-                            ),
-                          ),
-                        ],
+                      Text(
+                        '${project.current.toStringAsFixed(0)} ₽',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.grey[600],
+                        ),
                       ),
                     ],
                   ),
@@ -628,4 +715,3 @@ class _ProjectGridCard extends StatelessWidget {
     );
   }
 }
-
