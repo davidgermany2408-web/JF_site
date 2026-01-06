@@ -11,9 +11,11 @@ if [ "$USE_MIGRATIONS" = "true" ]; then
     if [ -f "alembic.ini" ] && [ -d "alembic/versions" ] && [ "$(ls -A alembic/versions/*.py 2>/dev/null | wc -l)" -gt 0 ]; then
         # Пытаемся применить миграции
         if alembic upgrade head 2>&1 | grep -q "Can't locate revision"; then
-            echo "⚠️ Обнаружена проблема с ревизией, сбрасываем на head..."
-            # Сбрасываем версию в БД на текущую head ревизию
-            alembic stamp head 2>/dev/null || true
+            echo "⚠️ Обнаружена проблема с ревизией, сбрасываем на текущую ревизию..."
+            # Сбрасываем версию в БД на конкретную ревизию (58623ea12f0f - initial migration)
+            alembic stamp 58623ea12f0f 2>/dev/null || {
+                echo "⚠️ Не удалось сбросить ревизию, пропускаем миграции..."
+            }
             # Пытаемся снова применить миграции
             alembic upgrade head || {
                 echo "⚠️ Ошибка применения миграций, пропускаем..."
