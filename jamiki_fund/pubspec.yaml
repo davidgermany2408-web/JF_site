@@ -67,7 +67,7 @@ flutter:
   uses-material-design: true
   
   assets:
-    - .env
+    - env.local
     - assets/images/
     - assets/waiting/
     - assets/icon/

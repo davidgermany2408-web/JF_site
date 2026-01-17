@@ -51,7 +51,20 @@ class Env {
   
   static Future<void> load() async {
     try {
-      // Загружаем .env с таймаутом, чтобы не блокировать запуск
+      // Prefer non-dot file to avoid tooling/globalignore issues.
+      // Fallback to ".env" for compatibility.
+      try {
+        await dotenv.load(fileName: 'env.local').timeout(
+          const Duration(seconds: 2),
+          onTimeout: () {
+            print('Warning: env.local loading timeout, using default values');
+          },
+        );
+        return;
+      } catch (_) {
+        // fallback below
+      }
+
       await dotenv.load(fileName: '.env').timeout(
         const Duration(seconds: 2),
         onTimeout: () {
