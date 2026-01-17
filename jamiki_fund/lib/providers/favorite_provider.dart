@@ -67,3 +67,4 @@ class FavoriteProvider with ChangeNotifier {
 }
 
 
+

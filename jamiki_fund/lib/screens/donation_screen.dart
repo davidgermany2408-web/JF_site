@@ -5,6 +5,7 @@ import '../services/donation_service.dart';
 import '../models/project.dart';
 import '../services/project_service.dart';
 import '../widgets/loading_animation.dart';
+import '../utils/currency.dart';
 
 class DonationScreen extends StatefulWidget {
   final String projectId;
@@ -202,7 +203,7 @@ class _DonationScreenState extends State<DonationScreen> {
                                         ),
                                       ),
                                       Text(
-                                        '${_project!.current.toStringAsFixed(2)} ₽',
+                                        formatMoney(_project!.current, _project!.currencyCode, fractionDigits: 2),
                                         style: const TextStyle(
                                           fontSize: 18,
                                           fontWeight: FontWeight.bold,
@@ -222,7 +223,7 @@ class _DonationScreenState extends State<DonationScreen> {
                                         ),
                                       ),
                                       Text(
-                                        '${_project!.goal.toStringAsFixed(2)} ₽',
+                                        formatMoney(_project!.goal, _project!.currencyCode, fractionDigits: 2),
                                         style: const TextStyle(
                                           fontSize: 18,
                                           fontWeight: FontWeight.bold,
@@ -260,9 +261,10 @@ class _DonationScreenState extends State<DonationScreen> {
                         TextFormField(
                           controller: _amountController,
                           decoration: InputDecoration(
-                            labelText: 'Сумма доната (₽)',
+                            labelText: 'Сумма доната',
                             hintText: 'Введите сумму',
                             prefixIcon: const Icon(Icons.attach_money, color: Color(0xFF33F0FA)),
+                            suffixText: currencySymbol(_project!.currencyCode),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
                               borderSide: const BorderSide(color: Color(0xFF33F0FA)),
@@ -277,7 +279,7 @@ class _DonationScreenState extends State<DonationScreen> {
                             ),
                             filled: true,
                             fillColor: Colors.grey[900],
-                            helperText: 'Минимум: 1 ₽, Максимум: 1,000,000 ₽',
+                            helperText: 'Минимум: 1, Максимум: 1,000,000',
                             helperStyle: const TextStyle(color: Colors.grey),
                             labelStyle: const TextStyle(color: Colors.grey),
                             hintStyle: const TextStyle(color: Colors.grey),
@@ -293,10 +295,10 @@ class _DonationScreenState extends State<DonationScreen> {
                               return 'Введите корректную сумму';
                             }
                             if (amount < 1) {
-                              return 'Минимальная сумма: 1 ₽';
+                              return 'Минимальная сумма: 1';
                             }
                             if (amount > 1000000) {
-                              return 'Максимальная сумма: 1,000,000 ₽';
+                              return 'Максимальная сумма: 1,000,000';
                             }
                             return null;
                           },
@@ -337,7 +339,7 @@ class _DonationScreenState extends State<DonationScreen> {
                                   ),
                                 ),
                                 child: Text(
-                                  '${amount.toString()} ₽',
+                                  formatMoney(amount.toDouble(), _project!.currencyCode, fractionDigits: 0),
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontWeight: FontWeight.bold,

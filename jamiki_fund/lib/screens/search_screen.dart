@@ -6,6 +6,7 @@ import '../models/project.dart';
 import '../config/env.dart';
 import '../widgets/loading_animation.dart';
 import 'project_detail_screen.dart';
+import '../utils/currency.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -698,7 +699,7 @@ class _ProjectGridCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '${project.current.toStringAsFixed(0)} ₽',
+                        formatMoney(project.current, project.currencyCode, fractionDigits: 0),
                         style: TextStyle(
                           fontSize: 11,
                           color: Colors.grey[600],

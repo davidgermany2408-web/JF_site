@@ -95,6 +95,7 @@ class ProjectProvider with ChangeNotifier {
           description: project.description,
           goal: project.goal,
           current: project.current,
+          currencyCode: project.currencyCode,
           category: project.category,
           videoUrl: project.videoUrl,
           imageUrls: project.imageUrls,
@@ -103,9 +104,11 @@ class ProjectProvider with ChangeNotifier {
           creatorAvatar: project.creatorAvatar,
           isPublished: project.isPublished,
           moderationStatus: project.moderationStatus,
+          moderationNotes: project.moderationNotes,
           likesCount: project.likesCount + 1,
           commentsCount: project.commentsCount,
           supportersCount: project.supportersCount,
+          deadline: project.deadline,
           createdAt: project.createdAt,
           updatedAt: project.updatedAt,
         );
@@ -130,6 +133,7 @@ class ProjectProvider with ChangeNotifier {
           description: project.description,
           goal: project.goal,
           current: project.current,
+          currencyCode: project.currencyCode,
           category: project.category,
           videoUrl: project.videoUrl,
           imageUrls: project.imageUrls,
@@ -138,9 +142,11 @@ class ProjectProvider with ChangeNotifier {
           creatorAvatar: project.creatorAvatar,
           isPublished: project.isPublished,
           moderationStatus: project.moderationStatus,
+          moderationNotes: project.moderationNotes,
           likesCount: (project.likesCount - 1).clamp(0, double.infinity).toInt(),
           commentsCount: project.commentsCount,
           supportersCount: project.supportersCount,
+          deadline: project.deadline,
           createdAt: project.createdAt,
           updatedAt: project.updatedAt,
         );
@@ -148,6 +154,42 @@ class ProjectProvider with ChangeNotifier {
       }
     } catch (e) {
       _error = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<Project> updateProject(String projectId, String token, Map<String, dynamic> patch) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      final updated = await _projectService.updateProject(projectId, token, patch);
+
+      // Update in myProjects
+      final myIdx = _myProjects.indexWhere((p) => p.id == projectId);
+      if (myIdx != -1) {
+        _myProjects[myIdx] = updated;
+      }
+
+      // Update in projects list if present
+      final idx = _projects.indexWhere((p) => p.id == projectId);
+      if (idx != -1) {
+        _projects[idx] = updated;
+      }
+
+      // Update selected project
+      if (_selectedProject?.id == projectId) {
+        _selectedProject = updated;
+      }
+
+      _error = null;
+      return updated;
+    } catch (e) {
+      _error = e.toString();
+      rethrow;
+    } finally {
+      _isLoading = false;
       notifyListeners();
     }
   }

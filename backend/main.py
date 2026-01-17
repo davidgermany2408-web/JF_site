@@ -21,7 +21,7 @@ from middleware import global_exception_handler, validation_exception_handler, h
 from models_db import ProjectDB, UserDB, CommentDB, DonationDB, LikeDB, SessionDB, MediaDB, FavoriteDB  # Импорт всех моделей для регистрации в Base.metadata
 from schemas import (
     UserRegister, UserLogin, UserResponse, UserUpdate,
-    ProjectCreate, ProjectResponse, ProjectModerate, ProjectPublish,
+    ProjectCreate, ProjectResponse, ProjectModerate, ProjectPublish, ProjectUpdate,
     CommentCreate, CommentResponse,
     DonationCreate, DonationResponse,
     SessionResponse
@@ -425,6 +425,73 @@ async def create_project(request: Request, project_data: ProjectCreate, db: Sess
     return ProjectResponse.from_orm(project)
 
 
+@app.put("/api/v1/projects/{project_id}", response_model=ProjectResponse)
+@limiter.limit("30/hour")
+async def update_project(
+    request: Request,
+    project_id: str,
+    update_data: ProjectUpdate,
+    token: str = Query(...),
+    db: Session = Depends(get_db),
+):
+    """Редактировать проект автором (в разделе 'Мои проекты')"""
+    session = DatabaseService.get_session(db, token, update_activity=True)
+    if not session:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+    project = DatabaseService.get_project_by_id(db, project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    if project.creator_id != session.user_id:
+        raise HTTPException(status_code=403, detail="You can edit only your own projects")
+
+    patch = update_data.dict(exclude_unset=True)
+    if not patch:
+        return ProjectResponse.from_orm(project)
+
+    # Ограничения на изменение цели/валюты после донатов
+    # currency_code менять нельзя, если уже были успешные донаты (или current > 0)
+    if "currency_code" in patch and patch["currency_code"] != getattr(project, "currency_code", "USD"):
+        if project.current and project.current > 0:
+            raise HTTPException(status_code=400, detail="Cannot change currency after donations")
+        existing_donations = db.query(DonationDB).filter(
+            DonationDB.project_id == project_id,
+            DonationDB.status == "succeeded",
+        ).first()
+        if existing_donations:
+            raise HTTPException(status_code=400, detail="Cannot change currency after donations")
+
+    if "goal" in patch and patch["goal"] is not None:
+        if project.current and project.current > 0:
+            raise HTTPException(status_code=400, detail="Cannot change goal after donations")
+
+    # Если проект уже был одобрен/опубликован — любые изменения возвращают на модерацию
+    # (иначе автор мог бы менять контент без повторной проверки)
+    will_require_remoderation = project.moderation_status == "approved" or project.is_published
+
+    for key, value in patch.items():
+        setattr(project, key, value)
+
+    if will_require_remoderation:
+        project.moderation_status = "pending"
+        project.is_published = False
+        project.moderation_notes = None
+
+    db.commit()
+    db.refresh(project)
+
+    # Инвалидация кэша
+    cache_service = await get_cache_service()
+    await cache_service.delete(f"project:{project_id}")
+    await cache_service.delete_pattern("projects:list:*")
+    await cache_service.delete_pattern("admin:*")
+
+    await broadcast_message({"type": "project_updated", "project_id": project_id})
+
+    return ProjectResponse.from_orm(project)
+
+
 @app.put("/api/v1/admin/projects/{project_id}/moderate", response_model=ProjectResponse)
 async def moderate_project(
     project_id: str,
@@ -618,6 +685,8 @@ async def support_project(project_id: str, donation_data: DonationCreate, db: Se
     donation_dict = donation_data.dict()
     donation_dict["project_id"] = project_id
     donation_dict["status"] = "succeeded"
+    # Валюта доната всегда равна валюте проекта (донор донатит в валюте проекта)
+    donation_dict["currency_code"] = getattr(project, "currency_code", "USD")
     
     donation = DatabaseService.create_donation(db, donation_dict)
     

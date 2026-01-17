@@ -1,7 +1,10 @@
 """Pydantic схемы для валидации данных"""
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, constr, validator
 from typing import Optional, List
 from datetime import datetime
+
+
+CurrencyCode = constr(min_length=3, max_length=3, regex=r"^[A-Z]{3}$")
 
 
 class UserRegister(BaseModel):
@@ -45,6 +48,7 @@ class ProjectCreate(BaseModel):
     title: str
     description: str
     goal: float
+    currency_code: CurrencyCode = "USD"
     category: str = "general"
     video_url: Optional[str] = None
     image_urls: Optional[List[str]] = None
@@ -52,6 +56,12 @@ class ProjectCreate(BaseModel):
     creator_name: str
     creator_avatar: Optional[str] = None
     deadline: Optional[datetime] = None
+
+    @validator("goal")
+    def validate_goal(cls, v: float) -> float:
+        if v <= 0:
+            raise ValueError("goal must be greater than 0")
+        return v
     
     class Config:
         orm_mode = True
@@ -75,6 +85,7 @@ class ProjectResponse(BaseModel):
     description: str
     goal: float
     current: float
+    currency_code: CurrencyCode = "USD"
     category: str
     video_url: Optional[str] = None
     image_urls: Optional[List[str]] = None
@@ -121,6 +132,12 @@ class DonationCreate(BaseModel):
     user_id: str
     amount: float
 
+    @validator("amount")
+    def validate_amount(cls, v: float) -> float:
+        if v <= 0:
+            raise ValueError("amount must be greater than 0")
+        return v
+
 
 class DonationResponse(BaseModel):
     """Схема ответа доната"""
@@ -128,6 +145,7 @@ class DonationResponse(BaseModel):
     project_id: str
     user_id: str
     amount: float
+    currency_code: CurrencyCode = "USD"
     status: str
     created_at: datetime
     
@@ -143,3 +161,23 @@ class SessionResponse(BaseModel):
     
     class Config:
         orm_mode = True
+
+
+class ProjectUpdate(BaseModel):
+    """Схема обновления проекта (редактирование автором)"""
+    title: Optional[str] = None
+    description: Optional[str] = None
+    goal: Optional[float] = None
+    currency_code: Optional[CurrencyCode] = None
+    category: Optional[str] = None
+    video_url: Optional[str] = None
+    image_urls: Optional[List[str]] = None
+    deadline: Optional[datetime] = None
+
+    @validator("goal")
+    def validate_goal_optional(cls, v: Optional[float]) -> Optional[float]:
+        if v is None:
+            return v
+        if v <= 0:
+            raise ValueError("goal must be greater than 0")
+        return v

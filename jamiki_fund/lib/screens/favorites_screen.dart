@@ -7,6 +7,7 @@ import '../models/project.dart';
 import '../widgets/loading_animation.dart';
 import 'project_detail_screen.dart';
 import '../theme/app_theme.dart';
+import '../utils/currency.dart';
 
 class FavoritesScreen extends StatefulWidget {
   const FavoritesScreen({super.key});
@@ -237,7 +238,7 @@ class _FavoriteProjectCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${project.progress.toStringAsFixed(0)}% • ${project.current.toStringAsFixed(0)} ₽',
+                    '${project.progress.toStringAsFixed(0)}% • ${formatMoney(project.current, project.currencyCode, fractionDigits: 0)}',
                     style: TextStyle(
                       fontSize: 12,
                       color: Colors.grey[400],

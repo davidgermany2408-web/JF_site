@@ -1,11 +1,22 @@
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter/foundation.dart';
 import 'dart:io';
 
 class Env {
+  // Production defaults (если .env не подхватился в release APK)
+  static const String _defaultProdApiBaseUrl = 'https://jamikifund-production.up.railway.app';
+  static const String _defaultProdWsBaseUrl = 'wss://jamikifund-production.up.railway.app';
+
   static String get apiBaseUrl {
     final envUrl = dotenv.env['API_BASE_URL'];
     if (envUrl != null && envUrl.isNotEmpty) {
       return envUrl;
+    }
+
+    // В release по умолчанию идём в production (Railway),
+    // чтобы установленный APK сразу работал без ручного .env.
+    if (kReleaseMode) {
+      return _defaultProdApiBaseUrl;
     }
     
     // Для Android используем 10.0.2.2 (эмулятор) или IP адрес компьютера (реальное устройство)
@@ -25,6 +36,10 @@ class Env {
     final envUrl = dotenv.env['WS_BASE_URL'];
     if (envUrl != null && envUrl.isNotEmpty) {
       return envUrl;
+    }
+
+    if (kReleaseMode) {
+      return _defaultProdWsBaseUrl;
     }
     
     if (Platform.isAndroid) {

@@ -9,6 +9,7 @@ import '../models/project.dart';
 import '../config/env.dart';
 import 'donation_screen.dart';
 import 'comments_screen.dart';
+import '../utils/currency.dart';
 
 class ProjectDetailScreen extends StatefulWidget {
   final String projectId;
@@ -321,14 +322,14 @@ class _ProgressCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Собрано: ${project.current.toStringAsFixed(0)} ₽',
+                  'Собрано: ${formatMoney(project.current, project.currencyCode, fractionDigits: 0)}',
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 Text(
-                  'Цель: ${project.goal.toStringAsFixed(0)} ₽',
+                  'Цель: ${formatMoney(project.goal, project.currencyCode, fractionDigits: 0)}',
                   style: TextStyle(fontSize: 16, color: Colors.grey[600]),
                 ),
               ],

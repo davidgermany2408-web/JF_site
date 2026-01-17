@@ -45,6 +45,8 @@ class ProjectDB(Base):
     description = Column(Text, nullable=False)
     goal = Column(Float, nullable=False)
     current = Column(Float, default=0.0, nullable=False)
+    # ISO 4217 currency code, e.g. USD, RUB, UZS, KZT
+    currency_code = Column(String(3), default="USD", nullable=False)
     category = Column(String, default="general", nullable=False, index=True)
     video_url = Column(String, nullable=True)
     
@@ -95,6 +97,8 @@ class DonationDB(Base):
     project_id = Column(String, ForeignKey("projects.id"), nullable=False, index=True)
     user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
     amount = Column(Float, nullable=False)
+    # Currency is derived from the project at donation time (historical record)
+    currency_code = Column(String(3), default="USD", nullable=False, index=True)
     status = Column(String, default="succeeded", nullable=False, index=True)
     created_at = Column(DateTime, default=func.now(), nullable=False, index=True)
     processed_at = Column(DateTime, nullable=True)

@@ -1,298 +1,331 @@
-# ТЕХНИЧЕСКОЕ ЗАДАНИЕ
-## Платформа краудфандинга JamikiFund
+# ТЕХНИЧЕСКОЕ ЗАДАНИЕ (ПОЛНОЕ, С КОММЕНТАРИЯМИ)
+## Платформа краудфандинга JamikiFund (Backend FastAPI + Mobile Flutter)
 
 ---
 
-## 1. ОБЩЕЕ ОПИСАНИЕ
+## 0. Термины, определения, допущения (с комментариями)
 
-**Название проекта:** JamikiFund  
-**Тип:** Платформа для краудфандинга  
-**Архитектура:** Backend (FastAPI) + Mobile App (Flutter)  
-**База данных:** PostgreSQL (production), SQLite (development)  
-**Кэширование:** Redis  
-**Deployment:** Docker, Railway.app
+- **Платформа**: JamikiFund — сервис, где пользователи создают проекты и собирают поддержку (донаты).
+- **Проект**: карточка сбора средств с описанием, медиа, целью, дедлайном и статистикой.
+- **Донат**: запись поддержки проекта на сумму \(amount\).
+  - Комментарий: реальная платежная интеграция в текущей версии может отсутствовать — донат фиксируется как факт операции API.
+- **Модерация**: процесс проверки проектов перед публикацией.
+- **Сессия**: серверная запись о токене/устройстве с истечением срока.
+- **JWT**: токен авторизации/идентификации пользователя.
+- **MVP**: минимально жизнеспособная версия.
 
----
-
-## 2. ТЕХНИЧЕСКИЙ СТЕК
-
-### Backend (FastAPI)
-- **Framework:** FastAPI 0.95.2
-- **Python:** 3.11
-- **ORM:** SQLAlchemy 2.0.20
-- **Миграции:** Alembic 1.11.1
-- **Кэширование:** Redis 5.0.1
-- **Аутентификация:** JWT (PyJWT 2.8.0)
-- **Хеширование паролей:** bcrypt 4.1.2
-- **Веб-сервер:** Uvicorn 0.23.2
-- **WebSocket:** websockets 11.0.3
-- **Загрузка файлов:** python-multipart 0.0.6, aiofiles 23.2.1
-- **Шаблоны:** Jinja2 3.1.2
-
-### Frontend (Flutter)
-- **Framework:** Flutter SDK ^3.5.0
-- **State Management:** Provider 6.1.1
-- **HTTP Client:** Dio 5.4.0
-- **Локальное хранилище:** SharedPreferences 2.2.2, SQLite (sqflite 2.4.1)
-- **Интернационализация:** flutter_localizations, intl 0.19.0
-- **UI:** Google Fonts 6.1.0, Cached Network Image 3.4.0
-- **Видео:** chewie 1.10.0, video_player 2.8.2
-- **Уведомления:** Firebase Cloud Messaging, flutter_local_notifications
-- **Биометрия:** local_auth 2.1.7
-- **Переменные окружения:** flutter_dotenv 5.1.0
+Комментарий (важно): ранее в документах упоминались Firebase уведомления, но в текущем Flutter проекте зависимости уведомлений могут быть отключены. В этом ТЗ уведомления считаются **опциональными**.
 
 ---
 
-## 3. АРХИТЕКТУРА БАЗЫ ДАННЫХ
+## 1. Общее описание
 
-### Модели данных
-
-#### 3.1. Users (Пользователи)
-- `id`: String (UUID, PK)
-- `email`: String (unique, indexed)
-- `name`: String
-- `password_hash`: String (nullable)
-- `avatar_url`: String (nullable)
-- `bio`: Text (nullable)
-- `phone`: String (nullable)
-- `is_admin`: Boolean (default: false)
-- `is_superuser`: Boolean (default: false)
-- `is_deleted`: Boolean (default: false)
-- `deleted_at`: DateTime (nullable)
-- `created_at`: DateTime
-- `updated_at`: DateTime
-
-#### 3.2. Projects (Проекты)
-- `id`: String (UUID, PK)
-- `title`: String (indexed)
-- `description`: Text
-- `goal`: Float
-- `current`: Float (default: 0.0)
-- `category`: String (default: "general", indexed)
-- `video_url`: String (nullable)
-- `image_urls`: JSON (array of strings)
-- `creator_id`: String (FK -> users.id, indexed)
-- `creator_name`: String (nullable)
-- `creator_avatar`: String (nullable)
-- `is_published`: Boolean (default: false, indexed)
-- `moderation_status`: String (default: "pending", indexed) // pending, approved, rejected
-- `moderation_notes`: Text (nullable)
-- `likes_count`: Integer (default: 0)
-- `comments_count`: Integer (default: 0)
-- `supporters_count`: Integer (default: 0)
-- `deadline`: DateTime (nullable, indexed) // Дата окончания сбора средств
-- `created_at`: DateTime (indexed)
-- `updated_at`: DateTime
-
-#### 3.3. Comments (Комментарии)
-- `id`: String (UUID, PK)
-- `project_id`: String (FK -> projects.id, indexed)
-- `user_id`: String (FK -> users.id, indexed)
-- `user_name`: String
-- `content`: Text
-- `is_deleted`: Boolean (default: false)
-- `deleted_at`: DateTime (nullable)
-- `created_at`: DateTime (indexed)
-
-#### 3.4. Donations (Донаты)
-- `id`: String (UUID, PK)
-- `project_id`: String (FK -> projects.id, indexed)
-- `user_id`: String (FK -> users.id, indexed)
-- `amount`: Float
-- `status`: String (default: "succeeded", indexed) // succeeded, failed, pending
-- `created_at`: DateTime (indexed)
-- `processed_at`: DateTime (nullable)
-
-#### 3.5. Likes (Лайки)
-- `project_id`: String (FK -> projects.id, PK)
-- `user_id`: String (FK -> users.id, PK)
-- `created_at`: DateTime
-
-#### 3.6. Sessions (Сессии)
-- `token`: String (PK, indexed)
-- `user_id`: String (FK -> users.id, indexed)
-- `device_id`: String (nullable)
-- `device_info`: JSON (nullable)
-- `expires_at`: DateTime (indexed)
-- `created_at`: DateTime
-- `last_activity`: DateTime
+- **Название проекта**: JamikiFund
+- **Тип**: платформа краудфандинга
+- **Архитектура**: Backend (FastAPI) + Mobile App (Flutter)
+- **База данных**: PostgreSQL (production), SQLite (development)
+- **Кэширование**: Redis
+- **Deployment**: Docker, Railway.app
 
 ---
 
-## 4. API ENDPOINTS (Backend)
+## 2. Цели проекта
 
-### 4.1. Проекты (Projects)
-- `GET /api/v1/projects` - Получить список опубликованных проектов (с кэшированием)
-- `GET /api/v1/projects/{project_id}` - Получить проект по ID (с кэшированием)
-- `POST /api/v1/projects` - Создать новый проект (инвалидирует кэш)
-- `GET /api/v1/projects/mine?token={token}` - Получить проекты пользователя (по токену)
-
-### 4.2. Аутентификация (Auth)
-- `POST /api/v1/auth/register` - Регистрация нового пользователя
-- `POST /api/v1/auth/login` - Вход пользователя (возвращает JWT токен)
-- `GET /api/v1/auth/session?token={token}` - Проверка сессии
-- `POST /api/v1/auth/logout` - Выход (удаление сессии)
-
-### 4.3. Пользователи (Users)
-- `GET /api/v1/users/profile?token={token}` - Получить профиль по токену
-- `GET /api/v1/users` - Получить список всех пользователей
-
-### 4.4. Комментарии (Comments)
-- `GET /api/v1/comments/{project_id}` - Получить комментарии проекта
-- `POST /api/v1/comments` - Добавить комментарий к проекту
-
-### 4.5. Лайки (Likes)
-- `POST /api/v1/projects/{project_id}/like?user_id={user_id}` - Лайкнуть проект
-- `DELETE /api/v1/projects/{project_id}/like?user_id={user_id}` - Убрать лайк
-
-### 4.6. Донаты (Donations/Support)
-- `POST /api/v1/projects/{project_id}/support` - Поддержать проект (сделать донат)
-  - Body: `{ "user_id": string, "amount": float }`
-
-### 4.7. Загрузка файлов (Uploads)
-- `POST /api/v1/upload/image` - Загрузить изображение
-- `POST /api/v1/upload/video` - Загрузить видео
-
-### 4.8. WebSocket
-- `WS /ws/updates` - WebSocket для real-time обновлений (новые проекты, комментарии, донаты)
-
-### 4.9. Админ-панель
-- `GET /admin` - HTML админ-панель с статистикой
-- `PUT /api/v1/admin/projects/{project_id}/moderate` - Модерировать проект (одобрить/отклонить)
-- `PUT /api/v1/admin/projects/{project_id}/publish` - Опубликовать/снять с публикации проект
-- `DELETE /api/v1/admin/projects/{project_id}` - Удалить проект через админ-панель
-
-### 4.10. Системные
-- `GET /` - Root endpoint (health check)
-- `GET /health` - Детальный health check (БД, Redis)
+- Запустить рабочую платформу: backend API + мобильное приложение.
+- Обеспечить базовую безопасность: JWT, bcrypt, CORS, rate limiting, валидация ввода.
+- Обеспечить производительность: кэширование проектов (Redis), минимизация тяжелых запросов.
+- Админ-инструменты: модерация/публикация/удаление проектов.
 
 ---
 
-## 5. ФУНКЦИОНАЛЬНЫЕ ТРЕБОВАНИЯ
+## 3. Технический стек
 
-### 5.1. Пользователи
-- ✅ Регистрация с email и паролем
-- ✅ Вход в систему (JWT токены)
-- ✅ Профиль пользователя (имя, email, аватар, bio, телефон)
-- ✅ Сессии пользователя (multi-device support)
-- ✅ Soft delete пользователей
+### 3.1 Backend
+- FastAPI 0.95.2 (Python 3.11)
+- SQLAlchemy 2.0.20
+- Alembic 1.11.1 (миграции)
+- Redis 5.0.1 (кэш)
+- PyJWT 2.8.0 (JWT)
+- bcrypt 4.1.2 (хеширование паролей)
+- Uvicorn 0.23.2
+- websockets 11.0.3
+- Jinja2 3.1.2 (админ HTML)
+- slowapi 0.1.9 (rate limiting)
+- bleach 6.1.0 (sanitization)
+- sentry-sdk[fastapi] (опционально, мониторинг ошибок)
 
-### 5.2. Проекты
-- ✅ Создание проектов (название, описание, цель, категория, deadline)
-- ✅ Загрузка изображений и видео для проектов
-- ✅ Модерация проектов (pending → approved/rejected)
-- ✅ Публикация проектов (только одобренные)
-- ✅ Просмотр проектов пользователя
-- ✅ Статистика проекта (лайки, комментарии, донаты, собранная сумма)
-- ✅ Дата окончания сбора средств (deadline)
-
-### 5.3. Комментарии
-- ✅ Добавление комментариев к проектам
-- ✅ Просмотр комментариев проекта
-- ✅ Soft delete комментариев
-
-### 5.4. Лайки
-- ✅ Лайк/анлайк проектов
-- ✅ Подсчет лайков
-
-### 5.5. Донаты
-- ✅ Поддержка проекта (донат)
-- ✅ Обновление суммы собранных средств
-- ✅ Подсчет количества поддержавших
-
-### 5.6. Кэширование (Redis)
-- ✅ Кэширование списка проектов (TTL: 5 минут)
-- ✅ Кэширование отдельных проектов (TTL: 10 минут)
-- ✅ Инвалидация кэша при создании/обновлении проектов
-
-### 5.7. Админ-панель
-- ✅ Статистика (проекты, пользователи, донаты)
-- ✅ Список проектов с модерацией
-- ✅ Модерация проектов (одобрение/отклонение)
-- ✅ Просмотр деталей проекта
-- ✅ Удаление проектов
-- ✅ Мониторинг системы
-
-### 5.8. WebSocket
-- ✅ Real-time обновления (новые проекты, комментарии, донаты)
-- ✅ Broadcast сообщений всем подключенным клиентам
+### 3.2 Flutter
+- Flutter SDK ^3.5.0
+- Provider 6.1.1
+- Dio 5.4.0
+- flutter_secure_storage (безопасное хранение токена)
+- sqflite 2.4.1 (локальная БД)
+- flutter_dotenv 5.1.0
+- flutter_localizations + intl 0.19.0
+- cached_network_image, google_fonts
+- video_player 2.8.2
 
 ---
 
-## 6. БЕЗОПАСНОСТЬ
+## 4. Роли и права доступа
 
-- ✅ JWT токены для аутентификации (expiration time)
-- ✅ Хеширование паролей (bcrypt)
-- ✅ CORS настройки
-- ✅ Валидация данных (Pydantic)
-- ✅ Валидация файлов (тип, размер, MIME type)
-- ✅ Защита админ-эндпоинтов
-- ✅ Sanitization пользовательского контента
-- ✅ Rate limiting (настраиваемый)
-- ✅ Security headers
+### 4.1 Роли
+- **Гость (unauthorized)**: просмотр опубликованных проектов и деталей.
+- **Пользователь (authorized)**: создание проекта, комментарии, лайки, донаты, профиль, “мои проекты”.
+- **Администратор (admin)**: админ-панель, модерация, публикация, удаление.
+- **Суперпользователь (superuser)**: расширенные права (опционально).
 
----
+### 4.2 Политика доступа (RBAC)
+- `/api/v1/admin/*`: только admin/superuser.
+- создание проекта/комментарий/лайк/донат: только authorized.
 
-## 7. MOBILE APP (Flutter)
-
-### 7.1. Экраны
-- Welcome Screen
-- Авторизация (Login, Register)
-- Feed Screen (список проектов)
-- Project Detail Screen
-- Create Project Screen
-- Profile Screen
-- Edit Profile Screen
-- Comments Screen
-- Notifications Screen
-- Search Screen
-- Favorites Screen
-- Admin Dashboard (для администраторов)
-- Settings (язык, уведомления, безопасность)
-
-### 7.2. Функционал
-- Авторизация через JWT
-- Просмотр проектов с видео/изображениями
-- Создание проектов
-- Комментирование
-- Лайки
-- Донаты
-- Профиль пользователя
-- Поиск проектов
-- Избранное
-- Уведомления (Firebase)
-- Интернационализация (RU, EN, UZ)
-- Темная/светлая тема
-- Офлайн режим (локальная БД)
+Комментарий: для MVP допускается хранение `is_admin`/`is_superuser` в `users`.
 
 ---
 
-## 8. DEPLOYMENT
+## 5. Функциональные требования (модули)
 
-### 8.1. Docker
-- Dockerfile для backend
-- docker-compose.yml (опционально)
+### 5.1 Аутентификация и сессии
+- Регистрация: email + password + name.
+- Login: email + password, выдача JWT.
+- Server-side сессии (multi-device): `sessions` с `expires_at`, `device_id`, `device_info`.
+- Logout: удаление/инвалидация сессии.
+- Проверка сессии по токену.
 
-### 8.2. Railway.app
-- railway.toml конфигурация
-- Автоматический деплой из Git
-- Переменные окружения
-- Health checks
+Комментарий: в production лучше иметь refresh tokens, но MVP может жить на одном JWT + server-side сессиях.
 
-### 8.3. Миграции
-- Alembic для управления схемой БД
-- Поддержка PostgreSQL и SQLite
-- Автоматическое применение миграций при старте (опционально)
+### 5.2 Профиль пользователя
+- Получение профиля по токену.
+- Редактирование: name, bio, avatar_url, phone (опционально).
+- Soft delete пользователя.
+
+### 5.3 Проекты
+- Создание проекта: title, description, goal, category, deadline, image_urls, video_url.
+- Модерация: pending → approved/rejected (+ moderation_notes).
+- Публикация: только approved проекты могут быть is_published=true.
+- Лента проектов: только published.
+- Детали проекта.
+- “Мои проекты” по токену.
+
+### 5.4 Комментарии
+- Получение комментариев проекта.
+- Добавление комментария.
+- Soft delete комментариев.
+- Sanitization текста комментариев.
+
+### 5.5 Лайки
+- Like/Unlike проекта.
+- Обновление likes_count.
+
+### 5.6 Донаты
+- Создание доната amount > 0.
+- Статусы: succeeded/failed/pending.
+- При succeeded обновлять статистику проекта:
+  - `current`
+  - `supporters_count` (в MVP можно трактовать как кол-во успешных донатов)
+
+Комментарий: “уникальные поддержавшие” потребуют distinct(user_id) — можно добавить позже.
+
+### 5.7 Загрузка файлов
+- Upload image: jpeg/png/webp, лимит (по умолчанию 10MB).
+- Upload video: mp4/webm, лимит (опционально больше).
+
+Комментарий: хранение в контейнере в production нежелательно (эпhemeral FS). Лучше вынести в object storage.
+
+### 5.8 WebSocket
+- `WS /ws/updates`: real-time события (новый проект/комментарий/донат, изменения публикации).
+- Формат: `{type, payload, timestamp}`.
+
+### 5.9 Админ-панель
+- `/admin` HTML (Jinja2) со статистикой.
+- Модерация, публикация, удаление проектов.
 
 ---
 
-## 9. ПЕРЕМЕННЫЕ ОКРУЖЕНИЯ
+## 6. Производительность и кэширование (Redis)
 
-### Backend
+- Кэш списка проектов: TTL 5 минут.
+- Кэш деталей проекта: TTL 10 минут.
+- Инвалидация кэша при:
+  - создании/обновлении проекта
+  - модерации/публикации
+  - донате (если влияет на current/статистику)
+
+---
+
+## 7. Безопасность
+
+- JWT токены (expiration).
+- bcrypt хеширование паролей.
+- CORS: в production нельзя `ALLOWED_ORIGINS=*`.
+- Валидация данных (Pydantic).
+- Валидация файлов (MIME/size).
+- Rate limiting (slowapi).
+- Sanitization пользовательского контента (bleach).
+- Security headers (middleware).
+
+---
+
+## 8. База данных (PostgreSQL) — модели и индексы
+
+### 8.1 Users
+- `id` (UUID, PK)
+- `email` (unique, indexed)
+- `name`
+- `password_hash` (nullable)
+- `avatar_url` (nullable)
+- `bio` (nullable)
+- `phone` (nullable)
+- `is_admin` (default false)
+- `is_superuser` (default false)
+- `is_deleted` (default false)
+- `deleted_at` (nullable)
+- `created_at`, `updated_at`
+
+Индексы:
+- unique(email)
+- index(created_at)
+
+Комментарий: `password_hash` nullable полезно для соц-логинов.
+
+### 8.2 Projects
+- `id` (UUID, PK)
+- `title` (indexed)
+- `description` (text)
+- `goal` (float)
+- `current` (float default 0)
+- `category` (default "general", indexed)
+- `video_url` (nullable)
+- `image_urls` (JSON array)
+- `creator_id` (FK users.id, indexed)
+- `creator_name` (nullable, денормализация)
+- `creator_avatar` (nullable, денормализация)
+- `is_published` (default false, indexed)
+- `moderation_status` (pending/approved/rejected, indexed)
+- `moderation_notes` (nullable)
+- `likes_count` (int default 0)
+- `comments_count` (int default 0)
+- `supporters_count` (int default 0)
+- `deadline` (nullable, indexed)
+- `created_at` (indexed), `updated_at`
+
+Рекомендуемые индексы:
+- (is_published, created_at)
+- (moderation_status, created_at)
+- (category, created_at)
+
+Комментарий: денормализация creator_* ускоряет ленту, но требует синхронизации при изменении профиля.
+
+### 8.3 Comments
+- `id` (UUID, PK)
+- `project_id` (FK projects.id, indexed)
+- `user_id` (FK users.id, indexed)
+- `user_name`
+- `content` (text)
+- `is_deleted` (bool default false)
+- `deleted_at` (nullable)
+- `created_at` (indexed)
+
+Индексы:
+- (project_id, created_at)
+
+### 8.4 Donations
+- `id` (UUID, PK)
+- `project_id` (FK projects.id, indexed)
+- `user_id` (FK users.id, indexed)
+- `amount` (float)
+- `status` (succeeded/failed/pending, indexed)
+- `created_at` (indexed)
+- `processed_at` (nullable)
+
+Индексы:
+- (project_id, status, created_at)
+
+### 8.5 Likes
+- `project_id` (FK projects.id, PK)
+- `user_id` (FK users.id, PK)
+- `created_at`
+
+Индексы:
+- (project_id)
+- (user_id)
+
+### 8.6 Sessions
+- `token` (PK, indexed)
+- `user_id` (FK users.id, indexed)
+- `device_id` (nullable)
+- `device_info` (JSON nullable)
+- `expires_at` (indexed)
+- `created_at`
+- `last_activity`
+
+Индексы:
+- (user_id, expires_at)
+
+---
+
+## 9. API Endpoints (Backend)
+
+Base: `/api/v1`
+
+### 9.1 Projects
+- `GET /projects` — список опубликованных (Redis cache, TTL 5m)
+- `GET /projects/{project_id}` — проект по ID (Redis cache, TTL 10m)
+- `POST /projects` — создать проект (invalidate cache)
+- `GET /projects/mine?token={token}` — проекты пользователя (по токену)
+
+Комментарий: на практике лучше использовать Bearer token в заголовке, а не query param.
+
+### 9.2 Auth
+- `POST /auth/register`
+- `POST /auth/login`
+- `GET /auth/session?token={token}`
+- `POST /auth/logout`
+
+### 9.3 Users
+- `GET /users/profile?token={token}`
+- `GET /users` (желательно admin-only)
+
+### 9.4 Comments
+- `GET /comments/{project_id}`
+- `POST /comments`
+
+### 9.5 Likes
+- `POST /projects/{project_id}/like?user_id={user_id}`
+- `DELETE /projects/{project_id}/like?user_id={user_id}`
+
+Комментарий: лучше не передавать `user_id`, а брать пользователя из токена.
+
+### 9.6 Donations
+- `POST /projects/{project_id}/support`
+  - body: `{ "user_id": string, "amount": float }`
+
+### 9.7 Uploads
+- `POST /upload/image`
+- `POST /upload/video`
+
+### 9.8 WebSocket
+- `WS /ws/updates`
+
+### 9.9 Admin
+- `GET /admin`
+- `PUT /admin/projects/{project_id}/moderate`
+- `PUT /admin/projects/{project_id}/publish`
+- `DELETE /admin/projects/{project_id}`
+
+### 9.10 System
+- `GET /`
+- `GET /health`
+
+---
+
+## 10. Переменные окружения
+
+### 10.1 Backend
 ```
 DATABASE_URL=sqlite:///./jamikifund.db  # или postgresql://...
 REDIS_URL=redis://localhost:6379/0
-JWT_SECRET_KEY=your-secret-key
+JWT_SECRET_KEY=your-secret-key-change-in-production
 JWT_ALGORITHM=HS256
 JWT_EXPIRATION_HOURS=24
 ALLOWED_ORIGINS=http://localhost:3000,http://localhost:8000
@@ -301,7 +334,7 @@ DEBUG=false
 USE_MIGRATIONS=false
 ```
 
-### Flutter
+### 10.2 Flutter
 ```
 API_BASE_URL=http://localhost:8000
 WS_BASE_URL=ws://localhost:8000
@@ -309,67 +342,56 @@ WS_BASE_URL=ws://localhost:8000
 
 ---
 
-## 10. СТРУКТУРА ПРОЕКТА
+## 11. Mobile App (Flutter) — экраны и функционал
 
-```
-JAMIKIFUND/
-├── backend/                 # FastAPI backend
-│   ├── alembic/            # Миграции
-│   ├── templates/          # HTML шаблоны (админ-панель)
-│   ├── uploads/            # Загруженные файлы
-│   ├── main.py             # Основной файл приложения
-│   ├── config.py           # Конфигурация
-│   ├── database.py         # Настройка БД
-│   ├── models_db.py        # SQLAlchemy модели
-│   ├── db_service.py       # Сервис работы с БД
-│   ├── cache_service.py    # Redis сервис
-│   ├── utils.py            # Утилиты
-│   ├── requirements.txt    # Python зависимости
-│   ├── alembic.ini         # Конфигурация Alembic
-│   └── start.sh            # Скрипт запуска
-├── jamiki_fund/            # Flutter приложение
-│   ├── lib/
-│   │   ├── config/         # Конфигурация
-│   │   ├── models/         # Модели данных
-│   │   ├── services/       # Сервисы (API, БД, WebSocket)
-│   │   ├── providers/      # State management (Provider)
-│   │   ├── screens/        # Экраны приложения
-│   │   ├── widgets/        # Переиспользуемые виджеты
-│   │   ├── theme/          # Тема приложения
-│   │   └── utils/          # Утилиты
-│   ├── assets/             # Ресурсы
-│   └── pubspec.yaml        # Flutter зависимости
-├── Dockerfile              # Docker образ
-├── railway.toml            # Railway конфигурация
-├── docker-compose.yml      # Docker Compose
-└── README.md               # Документация
-```
+### 11.1 Экраны (минимум)
+- Welcome
+- Login / Register
+- Feed (список проектов)
+- Project Detail
+- Create Project
+- Comments
+- Donation
+- Favorites
+- Search
+- Profile / Edit Profile
+- Settings
+- Admin Dashboard (если admin)
+
+### 11.2 Функционал
+- JWT auth + безопасное хранение токена.
+- CRUD в рамках API: проекты/комментарии/лайки/донаты.
+- WS подписка на `/ws/updates` (минимально).
+- Локализация RU/EN/UZ.
+- Офлайн (минимум: кэширование части данных локально).
 
 ---
 
-## 11. ОСОБЕННОСТИ РЕАЛИЗАЦИИ
+## 12. Deployment
 
-- Кэширование через Redis для производительности
-- WebSocket для real-time обновлений
-- Модерация проектов перед публикацией
-- Поддержка SQLite для разработки, PostgreSQL для production
-- Миграции Alembic для управления схемой БД
-- Админ-панель на Jinja2 шаблонах
-- Health check endpoints
-- Логирование
-- Обработка ошибок
-- Валидация данных на всех уровнях
+### 12.1 Docker
+- Dockerfile для backend
+- entrypoint, который применяет миграции при `USE_MIGRATIONS=true`
+
+### 12.2 Railway
+- Автодеплой из Git
+- Переменные окружения
+- Health checks
 
 ---
 
-## 12. ДОПОЛНИТЕЛЬНЫЕ ТРЕБОВАНИЯ
+## 13. Приемка (Acceptance Criteria)
 
-- Код должен быть чистым и документированным
-- Все ошибки должны обрабатываться корректно
-- API должен возвращать понятные сообщения об ошибках
-- Логирование важных событий
-- Поддержка офлайн режима в мобильном приложении
-- Красивый и современный UI/UX
-- Адаптивный дизайн для разных размеров экранов
+Backend:
+- Регистрация/логин работают.
+- Проекты создаются, модерация и публикация работают.
+- Лента возвращает только published.
+- Комментарии/лайки/донаты работают и обновляют статистику.
+- Upload работает с ограничениями.
+- `/health` проверяет DB и Redis.
 
-
+Flutter:
+- Авторизация работает.
+- Лента/детали проекта работают.
+- Создание проекта/комментарии/лайки/донаты работают.
+- Production `.env` корректно переключает на production URL.

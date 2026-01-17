@@ -6,6 +6,7 @@ import '../providers/auth_provider.dart';
 import '../providers/project_provider.dart';
 import '../services/project_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/currency.dart';
 
 class CreateProjectScreen extends StatefulWidget {
   const CreateProjectScreen({super.key});
@@ -20,6 +21,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
   final _descriptionController = TextEditingController();
   final _goalController = TextEditingController();
   String _category = 'general';
+  String _currencyCode = 'USD';
   bool _isLoading = false;
   DateTime? _selectedDeadline;
   File? _selectedVideo;
@@ -46,6 +48,15 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
     'education': 'Образование',
     'health': 'Здоровье',
     'environment': 'Экология',
+  };
+
+  final Map<String, String> _currencyLabels = const {
+    'USD': 'USD (\$)',
+    'EUR': 'EUR (€)',
+    'RUB': 'RUB (₽)',
+    'UZS': 'UZS (сум)',
+    'KZT': 'KZT (₸)',
+    'GBP': 'GBP (£)',
   };
 
   @override
@@ -178,6 +189,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
         'title': _titleController.text.trim(),
         'description': _descriptionController.text.trim(),
         'goal': goal,
+        'currency_code': _currencyCode,
         'category': _category,
         'creator_id': authProvider.user!.id,
         'creator_name': authProvider.user!.name,
@@ -197,6 +209,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
                 _titleController.clear();
                 _descriptionController.clear();
                 _goalController.clear();
+                _currencyCode = 'USD';
                 _selectedDeadline = null;
                 _selectedVideo = null;
                 _selectedImages.clear();
@@ -271,14 +284,33 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
                 },
               ),
               const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                value: _currencyCode,
+                decoration: const InputDecoration(
+                  labelText: 'Валюта проекта',
+                  border: OutlineInputBorder(),
+                  helperText: 'Донаты принимаются в валюте проекта',
+                ),
+                items: _currencyLabels.entries
+                    .map((e) => DropdownMenuItem<String>(
+                          value: e.key,
+                          child: Text(e.value),
+                        ))
+                    .toList(),
+                onChanged: (value) {
+                  if (value == null) return;
+                  setState(() => _currencyCode = value);
+                },
+              ),
+              const SizedBox(height: 16),
               TextFormField(
                 controller: _goalController,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Целевая сумма',
                   border: OutlineInputBorder(),
-                  prefixText: '₽ ',
-                  helperText: 'Минимум: 100 ₽, Максимум: 10,000,000 ₽',
+                  suffixText: currencySymbol(_currencyCode),
+                  helperText: 'Минимум: 100, Максимум: 10,000,000',
                 ),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
@@ -289,10 +321,10 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
                     return 'Введите корректную сумму';
                   }
                   if (amount < 100) {
-                    return 'Минимальная сумма: 100 ₽';
+                    return 'Минимальная сумма: 100';
                   }
                   if (amount > 10000000) {
-                    return 'Максимальная сумма: 10,000,000 ₽';
+                    return 'Максимальная сумма: 10,000,000';
                   }
                   return null;
                 },

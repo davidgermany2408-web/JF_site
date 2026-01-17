@@ -46,27 +46,45 @@ def init_db():
         Base.metadata.create_all(bind=engine)
         
         # Добавляем недостающие колонки для существующих таблиц
-        if DATABASE_URL.startswith("sqlite"):
+        try:
+            conn = engine.raw_connection()
+            cursor = conn.cursor()
             try:
-                conn = engine.raw_connection()
-                cursor = conn.cursor()
-                try:
-                    # Проверяем существует ли таблица projects
+                if DATABASE_URL.startswith("sqlite"):
+                    # SQLite: проверяем таблицы и добавляем колонки, если их нет (create_all не делает ALTER)
                     cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='projects'")
                     if cursor.fetchone():
-                        # Проверяем и добавляем колонку deadline если её нет
                         cursor.execute("PRAGMA table_info(projects)")
                         cols = [row[1] for row in cursor.fetchall()]
                         if 'deadline' not in cols:
                             cursor.execute("ALTER TABLE projects ADD COLUMN deadline DATETIME")
                             conn.commit()
                             logger.info("Added deadline column to projects table")
-                except Exception as e:
-                    logger.warning(f"Could not add deadline column: {e}")
-                finally:
-                    conn.close()
-            except Exception as e:
-                logger.warning(f"Could not check/add deadline column: {e}")
+                        if 'currency_code' not in cols:
+                            cursor.execute("ALTER TABLE projects ADD COLUMN currency_code VARCHAR(3) NOT NULL DEFAULT 'USD'")
+                            conn.commit()
+                            logger.info("Added currency_code column to projects table")
+
+                    cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='donations'")
+                    if cursor.fetchone():
+                        cursor.execute("PRAGMA table_info(donations)")
+                        cols = [row[1] for row in cursor.fetchall()]
+                        if 'currency_code' not in cols:
+                            cursor.execute("ALTER TABLE donations ADD COLUMN currency_code VARCHAR(3) NOT NULL DEFAULT 'USD'")
+                            conn.commit()
+                            logger.info("Added currency_code column to donations table")
+                else:
+                    # Postgres (или другие): мягко пытаемся добавить колонки, если миграции не используются
+                    try:
+                        cursor.execute("ALTER TABLE projects ADD COLUMN IF NOT EXISTS currency_code VARCHAR(3) NOT NULL DEFAULT 'USD'")
+                        cursor.execute("ALTER TABLE donations ADD COLUMN IF NOT EXISTS currency_code VARCHAR(3) NOT NULL DEFAULT 'USD'")
+                        conn.commit()
+                    except Exception as e:
+                        logger.warning(f"Could not ensure currency_code columns (use Alembic migrations in production): {e}")
+            finally:
+                conn.close()
+        except Exception as e:
+            logger.warning(f"Could not check/add missing columns: {e}")
         
         logger.info("Database tables created successfully")
     except Exception as e:

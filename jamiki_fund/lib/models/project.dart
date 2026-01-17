@@ -110,6 +110,7 @@ class Project {
   final String description;
   final double goal;
   final double current;
+  final String currencyCode;
   final String category;
   final String? videoUrl;
   final List<String>? imageUrls;
@@ -132,6 +133,7 @@ class Project {
     required this.description,
     required this.goal,
     required this.current,
+    this.currencyCode = 'USD',
     required this.category,
     this.videoUrl,
     this.imageUrls,
@@ -156,6 +158,7 @@ class Project {
       description: json['description'] as String,
       goal: (json['goal'] as num).toDouble(),
       current: (json['current'] as num).toDouble(),
+      currencyCode: (json['currency_code'] as String?) ?? 'USD',
       category: json['category'] as String,
       videoUrl: json['video_url'] != null && json['video_url'].toString().isNotEmpty 
           ? _normalizeVideoUrl(json['video_url'].toString())
@@ -185,6 +188,7 @@ class Project {
       'description': description,
       'goal': goal,
       'current': current,
+      'currency_code': currencyCode,
       'category': category,
       'video_url': videoUrl,
       'image_urls': imageUrls,

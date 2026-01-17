@@ -17,6 +17,7 @@ import '../config/env.dart';
 import '../services/project_service.dart';
 import '../services/video_cache_service.dart';
 import '../widgets/loading_animation.dart';
+import '../utils/currency.dart';
 
 class FeedScreen extends StatefulWidget {
   const FeedScreen({super.key});
@@ -668,7 +669,7 @@ class _ReelItemState extends State<_ReelItem> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              '${widget.project.current.toStringAsFixed(0)} ₽',
+                              formatMoney(widget.project.current, widget.project.currencyCode, fractionDigits: 0),
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 18,
@@ -676,7 +677,7 @@ class _ReelItemState extends State<_ReelItem> {
                               ),
                             ),
                             Text(
-                              'из ${widget.project.goal.toStringAsFixed(0)} ₽',
+                              'из ${formatMoney(widget.project.goal, widget.project.currencyCode, fractionDigits: 0)}',
                               style: const TextStyle(
                                 color: Colors.white70,
                                 fontSize: 14,

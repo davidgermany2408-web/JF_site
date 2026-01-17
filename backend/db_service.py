@@ -107,7 +107,8 @@ class DatabaseService:
             # Обновить количество донатов и сумму
             donations = db.query(DonationDB).filter(
                 DonationDB.project_id == project_id,
-                DonationDB.status == "succeeded"
+                DonationDB.status == "succeeded",
+                DonationDB.currency_code == getattr(project, "currency_code", "USD"),
             ).all()
             project.supporters_count = len(donations)
             project.current = sum(d.amount for d in donations)

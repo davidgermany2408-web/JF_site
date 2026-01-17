@@ -99,6 +99,19 @@ class ProjectService {
     }
   }
 
+  Future<Project> updateProject(String projectId, String token, Map<String, dynamic> patch) async {
+    try {
+      final response = await _dio.put(
+        '/api/v1/projects/$projectId',
+        queryParameters: {'token': token},
+        data: patch,
+      );
+      return Project.fromJson(response.data as Map<String, dynamic>);
+    } catch (e) {
+      throw Exception(ApiErrorHelper.getErrorMessage(e));
+    }
+  }
+
   Future<List<Project>> getMyProjects(String token) async {
     try {
       final response = await _dio.get(

@@ -7,6 +7,8 @@ import '../models/project.dart';
 import '../widgets/loading_animation.dart';
 import 'project_detail_screen.dart';
 import 'create_project_screen.dart';
+import 'edit_project_screen.dart';
+import '../utils/currency.dart';
 
 class MyProjectsScreen extends StatefulWidget {
   const MyProjectsScreen({super.key});
@@ -169,6 +171,7 @@ class _MyProjectCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final authProvider = context.read<AuthProvider>();
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       elevation: 2,
@@ -245,6 +248,38 @@ class _MyProjectCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                    // Кнопка редактирования (только для авторизованного пользователя)
+                    Positioned(
+                      top: 12,
+                      left: 12,
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () async {
+                            if (authProvider.token == null) return;
+                            final updated = await Navigator.push<bool>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => EditProjectScreen(project: project),
+                              ),
+                            );
+                            if (updated == true && context.mounted) {
+                              await context.read<ProjectProvider>().loadMyProjects(authProvider.token!);
+                            }
+                          },
+                          borderRadius: BorderRadius.circular(20),
+                          child: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withOpacity(0.35),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: Colors.white.withOpacity(0.35)),
+                            ),
+                            child: const Icon(Icons.edit, color: Colors.white, size: 18),
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               )
@@ -302,7 +337,7 @@ class _MyProjectCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        '${project.current.toStringAsFixed(0)} ₽ из ${project.goal.toStringAsFixed(0)} ₽',
+                        '${formatMoney(project.current, project.currencyCode, fractionDigits: 0)} из ${formatMoney(project.goal, project.currencyCode, fractionDigits: 0)}',
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
