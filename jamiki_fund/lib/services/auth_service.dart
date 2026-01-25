@@ -86,4 +86,35 @@ class AuthService {
       throw Exception(ApiErrorHelper.getErrorMessage(e));
     }
   }
+
+  Future<Map<String, dynamic>> forgotPassword(String email) async {
+    try {
+      final response = await _dio.post(
+        '/api/v1/auth/forgot-password',
+        data: {'email': email},
+      );
+      return response.data as Map<String, dynamic>;
+    } catch (e) {
+      throw Exception(ApiErrorHelper.getErrorMessage(e));
+    }
+  }
+
+  Future<void> resetPassword({
+    required String email,
+    required String resetToken,
+    required String newPassword,
+  }) async {
+    try {
+      await _dio.post(
+        '/api/v1/auth/reset-password',
+        data: {
+          'email': email,
+          'reset_token': resetToken,
+          'new_password': newPassword,
+        },
+      );
+    } catch (e) {
+      throw Exception(ApiErrorHelper.getErrorMessage(e));
+    }
+  }
 }

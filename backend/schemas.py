@@ -20,6 +20,18 @@ class UserLogin(BaseModel):
     password: str
 
 
+class ForgotPasswordRequest(BaseModel):
+    """Схема запроса восстановления пароля"""
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    """Схема сброса пароля"""
+    email: EmailStr
+    reset_token: str
+    new_password: str
+
+
 class UserUpdate(BaseModel):
     """Схема обновления пользователя"""
     name: Optional[str] = None
@@ -108,7 +120,7 @@ class ProjectResponse(BaseModel):
 
 class CommentCreate(BaseModel):
     """Схема создания комментария"""
-    project_id: str
+    project_id: Optional[str] = None  # Может быть в URL или в теле запроса
     user_id: str
     user_name: str
     content: str

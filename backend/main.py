@@ -24,7 +24,8 @@ from schemas import (
     ProjectCreate, ProjectResponse, ProjectModerate, ProjectPublish, ProjectUpdate,
     CommentCreate, CommentResponse,
     DonationCreate, DonationResponse,
-    SessionResponse
+    SessionResponse,
+    ForgotPasswordRequest, ResetPasswordRequest
 )
 from db_service import DatabaseService
 from cache_service import get_cache_service, CacheService
@@ -265,6 +266,71 @@ async def logout(token: str = Query(...), db: Session = Depends(get_db)):
     cache_service = await get_cache_service()
     await cache_service.delete(f"session:{token}")
     return {"message": "Logged out successfully"}
+
+
+@app.post("/api/v1/auth/forgot-password")
+@limiter.limit("3/minute")  # Ограничение для защиты от спама
+async def forgot_password(request: Request, forgot_data: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    """Запрос на восстановление пароля"""
+    user = DatabaseService.get_user_by_email(db, forgot_data.email)
+    if not user:
+        # Для безопасности не сообщаем, что пользователь не найден
+        return {"message": "If the email exists, a password reset token has been generated"}
+    
+    # Генерируем токен восстановления (начинается с "reset_")
+    reset_token = f"reset_{create_jwt_token(user.id)}"
+    
+    # Сохраняем токен в sessions с коротким сроком действия (1 час)
+    from datetime import timedelta
+    expires_at = datetime.utcnow() + timedelta(hours=1)
+    session_data = {
+        "token": reset_token,
+        "user_id": user.id,
+        "expires_at": expires_at
+    }
+    DatabaseService.create_session(db, session_data)
+    
+    # В реальном приложении здесь должна быть отправка email с токеном
+    # Для демо возвращаем токен напрямую (в production это должно быть удалено!)
+    return {
+        "message": "Password reset token generated",
+        "reset_token": reset_token,  # В production удалить это поле!
+        "expires_at": expires_at.isoformat()
+    }
+
+
+@app.post("/api/v1/auth/reset-password")
+@limiter.limit("5/minute")
+async def reset_password(request: Request, reset_data: ResetPasswordRequest, db: Session = Depends(get_db)):
+    """Сброс пароля по токену восстановления"""
+    # Проверяем токен восстановления
+    session = DatabaseService.get_session(db, reset_data.reset_token)
+    if not session:
+        raise HTTPException(status_code=400, detail="Invalid or expired reset token")
+    
+    # Проверяем срок действия
+    if session.expires_at < datetime.utcnow():
+        DatabaseService.delete_session(db, reset_data.reset_token)
+        raise HTTPException(status_code=400, detail="Reset token has expired")
+    
+    # Проверяем, что токен начинается с "reset_"
+    if not reset_data.reset_token.startswith("reset_"):
+        raise HTTPException(status_code=400, detail="Invalid reset token format")
+    
+    # Проверяем, что email соответствует пользователю из сессии
+    user = DatabaseService.get_user_by_id(db, session.user_id)
+    if not user or user.email != reset_data.email:
+        raise HTTPException(status_code=400, detail="Email does not match reset token")
+    
+    # Обновляем пароль
+    new_password_hash = hash_password(reset_data.new_password)
+    user.password_hash = new_password_hash
+    db.commit()
+    
+    # Удаляем токен восстановления
+    DatabaseService.delete_session(db, reset_data.reset_token)
+    
+    return {"message": "Password has been reset successfully"}
 
 
 # ==================== Пользователи ====================
@@ -570,17 +636,26 @@ async def publish_project(
 
 # ==================== Комментарии ====================
 
-@app.get("/api/v1/comments/{project_id}", response_model=List[CommentResponse])
+@app.get("/api/v1/projects/{project_id}/comments", response_model=List[CommentResponse])
 async def get_comments(project_id: str, db: Session = Depends(get_db)):
     """Получить комментарии проекта"""
     comments = DatabaseService.get_comments(db, project_id)
     return [CommentResponse.from_orm(c) for c in comments]
 
 
-@app.post("/api/v1/comments", response_model=CommentResponse)
-async def create_comment(comment_data: CommentCreate, db: Session = Depends(get_db)):
+@app.post("/api/v1/projects/{project_id}/comments", response_model=CommentResponse)
+async def create_comment(
+    project_id: str,
+    comment_data: CommentCreate,
+    token: Optional[str] = Query(None),
+    db: Session = Depends(get_db)
+):
     """Добавить комментарий к проекту"""
-    comment = DatabaseService.create_comment(db, comment_data.dict())
+    # Убеждаемся, что project_id в данных совпадает с URL
+    comment_dict = comment_data.dict()
+    comment_dict['project_id'] = project_id
+    
+    comment = DatabaseService.create_comment(db, comment_dict)
     
     # WebSocket уведомление
     await broadcast_message({
