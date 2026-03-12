@@ -354,6 +354,243 @@ async def reset_password(request: Request, reset_data: ResetPasswordRequest, db:
     return {"message": "Password has been reset successfully"}
 
 
+@app.get("/reset-password", response_class=HTMLResponse)
+async def reset_password_page(
+    request: Request,
+    token: Optional[str] = Query(None),
+    email: Optional[str] = Query(None)
+):
+    """HTML страница для сброса пароля (открывается по ссылке из письма)"""
+    if not token or not email:
+        return HTMLResponse(content="""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>Ошибка - JamikiFund</title>
+            <style>
+                body {
+                    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+                    background: linear-gradient(135deg, #003650 0%, #33F0FA 100%);
+                    margin: 0;
+                    padding: 20px;
+                    min-height: 100vh;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                }
+                .container {
+                    background: white;
+                    border-radius: 10px;
+                    padding: 40px;
+                    max-width: 400px;
+                    width: 100%;
+                    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+                    text-align: center;
+                }
+                .error {
+                    color: #d32f2f;
+                    font-size: 24px;
+                    margin-bottom: 20px;
+                }
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <h1 class="error">❌ Ошибка</h1>
+                <p>Неверная ссылка для сброса пароля.</p>
+                <p>Пожалуйста, используйте ссылку из письма.</p>
+            </div>
+        </body>
+        </html>
+        """)
+    
+    # Показываем форму для сброса пароля
+    return HTMLResponse(content=f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Сброс пароля - JamikiFund</title>
+        <style>
+            body {{
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+                background: linear-gradient(135deg, #003650 0%, #33F0FA 100%);
+                margin: 0;
+                padding: 20px;
+                min-height: 100vh;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }}
+            .container {{
+                background: white;
+                border-radius: 10px;
+                padding: 40px;
+                max-width: 400px;
+                width: 100%;
+                box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            }}
+            h1 {{
+                color: #003650;
+                margin-top: 0;
+                text-align: center;
+                font-size: 24px;
+            }}
+            .form-group {{
+                margin-bottom: 20px;
+            }}
+            label {{
+                display: block;
+                margin-bottom: 5px;
+                color: #333;
+                font-weight: 600;
+            }}
+            input {{
+                width: 100%;
+                padding: 12px;
+                border: 2px solid #ddd;
+                border-radius: 5px;
+                font-size: 16px;
+                box-sizing: border-box;
+            }}
+            input:focus {{
+                outline: none;
+                border-color: #33F0FA;
+            }}
+            button {{
+                width: 100%;
+                padding: 12px;
+                background: linear-gradient(135deg, #003650 0%, #33F0FA 100%);
+                color: white;
+                border: none;
+                border-radius: 5px;
+                font-size: 16px;
+                font-weight: 600;
+                cursor: pointer;
+                margin-top: 10px;
+            }}
+            button:hover {{
+                opacity: 0.9;
+            }}
+            button:disabled {{
+                opacity: 0.5;
+                cursor: not-allowed;
+            }}
+            .message {{
+                padding: 10px;
+                border-radius: 5px;
+                margin-bottom: 20px;
+                display: none;
+            }}
+            .success {{
+                background: #d4edda;
+                color: #155724;
+                border: 1px solid #c3e6cb;
+            }}
+            .error {{
+                background: #f8d7da;
+                color: #721c24;
+                border: 1px solid #f5c6cb;
+            }}
+            .info {{
+                font-size: 14px;
+                color: #666;
+                margin-top: 10px;
+                text-align: center;
+            }}
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <h1>🔐 Сброс пароля</h1>
+            <div id="message" class="message"></div>
+            <form id="resetForm">
+                <div class="form-group">
+                    <label>Email:</label>
+                    <input type="email" id="email" value="{email}" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Новый пароль:</label>
+                    <input type="password" id="password" required minlength="6" placeholder="Минимум 6 символов">
+                </div>
+                <div class="form-group">
+                    <label>Подтвердите пароль:</label>
+                    <input type="password" id="confirmPassword" required minlength="6" placeholder="Повторите пароль">
+                </div>
+                <button type="submit">Сбросить пароль</button>
+            </form>
+            <p class="info">Или откройте ссылку в приложении JamikiFund</p>
+        </div>
+        <script>
+            document.getElementById('resetForm').addEventListener('submit', async function(e) {{
+                e.preventDefault();
+                
+                const password = document.getElementById('password').value;
+                const confirmPassword = document.getElementById('confirmPassword').value;
+                const messageDiv = document.getElementById('message');
+                
+                if (password !== confirmPassword) {{
+                    messageDiv.className = 'message error';
+                    messageDiv.textContent = 'Пароли не совпадают!';
+                    messageDiv.style.display = 'block';
+                    return;
+                }}
+                
+                if (password.length < 6) {{
+                    messageDiv.className = 'message error';
+                    messageDiv.textContent = 'Пароль должен быть минимум 6 символов!';
+                    messageDiv.style.display = 'block';
+                    return;
+                }}
+                
+                const button = document.querySelector('button');
+                button.disabled = true;
+                button.textContent = 'Отправка...';
+                
+                try {{
+                    const response = await fetch('/api/v1/auth/reset-password', {{
+                        method: 'POST',
+                        headers: {{
+                            'Content-Type': 'application/json',
+                        }},
+                        body: JSON.stringify({{
+                            email: '{email}',
+                            reset_token: '{token}',
+                            new_password: password
+                        }})
+                    }});
+                    
+                    const data = await response.json();
+                    
+                    if (response.ok) {{
+                        messageDiv.className = 'message success';
+                        messageDiv.textContent = '✅ Пароль успешно изменен! Теперь вы можете войти с новым паролем.';
+                        messageDiv.style.display = 'block';
+                        document.getElementById('resetForm').style.display = 'none';
+                    }} else {{
+                        messageDiv.className = 'message error';
+                        messageDiv.textContent = '❌ Ошибка: ' + (data.detail || 'Не удалось сбросить пароль');
+                        messageDiv.style.display = 'block';
+                        button.disabled = false;
+                        button.textContent = 'Сбросить пароль';
+                    }}
+                }} catch (error) {{
+                    messageDiv.className = 'message error';
+                    messageDiv.textContent = '❌ Ошибка подключения. Проверьте интернет и попробуйте снова.';
+                    messageDiv.style.display = 'block';
+                    button.disabled = false;
+                    button.textContent = 'Сбросить пароль';
+                }}
+            }});
+        </script>
+    </body>
+    </html>
+    """)
+
+
 # ==================== Пользователи ====================
 
 @app.get("/api/v1/users/profile", response_model=UserResponse)
