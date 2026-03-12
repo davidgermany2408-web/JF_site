@@ -84,10 +84,10 @@ class EmailService:
             return True
             
         except smtplib.SMTPAuthenticationError as e:
-            logger.error(f"SMTP authentication failed: {e}")
+            logger.error(f"SMTP authentication failed for {to_email}: {e}", exc_info=True)
             return False
         except smtplib.SMTPException as e:
-            logger.error(f"SMTP error sending email to {to_email}: {e}")
+            logger.error(f"SMTP error sending email to {to_email}: {e}", exc_info=True)
             return False
         except Exception as e:
             logger.error(f"Failed to send email to {to_email}: {e}", exc_info=True)
@@ -104,8 +104,10 @@ class EmailService:
             try:
                 text_template = self.jinja_env.get_template(f"{template_name}.txt")
                 text_content = text_template.render(**context)
-            except Exception:
+                logger.debug(f"Text template {template_name}.txt rendered successfully")
+            except Exception as e:
                 # Если текстового шаблона нет, используем упрощенную версию
+                logger.debug(f"Text template {template_name}.txt not found, using default: {e}")
                 text_content = f"Пожалуйста, откройте это письмо в HTML-совместимом почтовом клиенте."
             
             return text_content, html_content
@@ -120,6 +122,7 @@ class EmailService:
         user_name: str = "Пользователь"
     ) -> bool:
         """Отправить email с токеном восстановления пароля"""
+        logger.info(f"Attempting to send password reset email to {to_email}")
         reset_link = f"{self.frontend_url}/reset-password?token={reset_token}&email={to_email}"
         
         context = {
@@ -129,15 +132,22 @@ class EmailService:
         }
         
         try:
+            logger.debug(f"Rendering email template for {to_email}")
             text_content, html_content = self._render_template("password_reset", context)
-            return self._send_email(
+            logger.debug(f"Template rendered successfully, sending email to {to_email}")
+            result = self._send_email(
                 to_email=to_email,
                 subject="Восстановление пароля - JamikiFund",
                 text_content=text_content,
                 html_content=html_content
             )
+            if result:
+                logger.info(f"Password reset email sent successfully to {to_email}")
+            else:
+                logger.warning(f"Failed to send password reset email to {to_email} (check previous errors)")
+            return result
         except Exception as e:
-            logger.error(f"Failed to send password reset email to {to_email}: {e}")
+            logger.error(f"Failed to send password reset email to {to_email}: {e}", exc_info=True)
             return False
     
     def send_welcome_email(

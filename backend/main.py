@@ -40,6 +40,8 @@ if ENVIRONMENT == "production":
         format='{"time": "%(asctime)s", "level": "%(levelname)s", "message": "%(message)s", "module": "%(name)s"}',
         datefmt='%Y-%m-%d %H:%M:%S'
     )
+    # Для email сервиса включаем INFO логи даже в production для отладки
+    logging.getLogger("email_service").setLevel(logging.INFO)
 else:
     logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
