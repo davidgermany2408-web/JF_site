@@ -15,7 +15,7 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 
-from config import ALLOWED_ORIGINS, ENVIRONMENT
+from config import ALLOWED_ORIGINS, ENVIRONMENT, FRONTEND_URL, FRONTEND_URL
 from database import get_db, init_db, check_db_connection
 from middleware import global_exception_handler, validation_exception_handler, http_exception_handler
 from models_db import ProjectDB, UserDB, CommentDB, DonationDB, LikeDB, SessionDB, MediaDB, FavoriteDB  # Импорт всех моделей для регистрации в Base.metadata
@@ -31,6 +31,7 @@ from db_service import DatabaseService
 from cache_service import get_cache_service, CacheService
 from utils import hash_password, verify_password, create_jwt_token, verify_jwt_token
 from config import MAX_FILE_SIZE, ALLOWED_IMAGE_TYPES, ALLOWED_VIDEO_TYPES
+from email_service import get_email_service
 
 # Настройка логирования
 if ENVIRONMENT == "production":
@@ -153,6 +154,17 @@ async def register(request: Request, user_data: UserRegister, db: Session = Depe
     # Создание пользователя
     password_hash = hash_password(user_data.password)
     user = DatabaseService.create_user(db, user_data.email, user_data.name, password_hash)
+    
+    # Отправка приветственного письма (асинхронно, не блокируем ответ)
+    try:
+        email_service = get_email_service()
+        email_service.send_welcome_email(
+            to_email=user.email,
+            user_name=user.name
+        )
+    except Exception as e:
+        logger.warning(f"Failed to send welcome email to {user.email}: {e}")
+        # Не прерываем регистрацию из-за ошибки email
     
     return UserResponse.from_orm(user)
 
@@ -290,13 +302,20 @@ async def forgot_password(request: Request, forgot_data: ForgotPasswordRequest, 
     }
     DatabaseService.create_session(db, session_data)
     
-    # В реальном приложении здесь должна быть отправка email с токеном
-    # Для демо возвращаем токен напрямую (в production это должно быть удалено!)
-    return {
-        "message": "Password reset token generated",
-        "reset_token": reset_token,  # В production удалить это поле!
-        "expires_at": expires_at.isoformat()
-    }
+    # Отправка email с токеном восстановления через email сервис
+    try:
+        email_service = get_email_service()
+        email_service.send_password_reset_email(
+            to_email=forgot_data.email,
+            reset_token=reset_token,
+            user_name=user.name
+        )
+    except Exception as e:
+        logger.error(f"Failed to send password reset email to {forgot_data.email}: {e}")
+        # В случае ошибки отправки email, все равно возвращаем успешный ответ для безопасности
+    
+    # Всегда возвращаем одинаковый ответ для безопасности (не возвращаем токен!)
+    return {"message": "If the email exists, a password reset token has been sent to your email"}
 
 
 @app.post("/api/v1/auth/reset-password")
@@ -554,7 +573,7 @@ async def update_project(
     await cache_service.delete_pattern("admin:*")
 
     await broadcast_message({"type": "project_updated", "project_id": project_id})
-
+    
     return ProjectResponse.from_orm(project)
 
 
@@ -590,6 +609,24 @@ async def moderate_project(
     
     db.commit()
     db.refresh(project)
+    
+    # Отправка email при одобрении проекта
+    if moderation_data.status == "approved":
+        try:
+            creator = DatabaseService.get_user_by_id(db, project.creator_id)
+            if creator:
+                email_service = get_email_service()
+                email_service.send_project_approved_email(
+                    to_email=creator.email,
+                    user_name=creator.name,
+                    project_title=project.title,
+                    project_id=str(project.id),
+                    project_goal=project.goal,
+                    currency_code=getattr(project, "currency_code", "USD")
+                )
+        except Exception as e:
+            logger.warning(f"Failed to send project approved email: {e}")
+            # Не прерываем модерацию из-за ошибки email
     
     # Логируем для отладки
     logger.info(f"Project {project_id} moderated: status={project.moderation_status}, published={project.is_published}, video_url={project.video_url}")
@@ -1042,6 +1079,47 @@ async def broadcast_message(message: dict):
 
 
 # ==================== Админ-панель ====================
+
+@app.get("/api/v1/test/email")
+async def test_email(
+    to_email: str = Query(..., description="Email адрес для тестирования"),
+    db: Session = Depends(get_db)
+):
+    """Тестовый endpoint для проверки отправки email (только для разработки)"""
+    if ENVIRONMENT == "production":
+        raise HTTPException(status_code=403, detail="Email testing is disabled in production")
+    
+    email_service = get_email_service()
+    
+    # Тест подключения
+    connection_test = email_service.test_connection()
+    
+    # Тест отправки письма
+    test_result = {
+        "connection_test": connection_test,
+        "email_sent": False,
+        "error": None
+    }
+    
+    if connection_test.get("connection"):
+        try:
+            # Отправляем тестовое письмо восстановления пароля
+            success = email_service.send_password_reset_email(
+                to_email=to_email,
+                reset_token="test_token_12345",
+                user_name="Test User"
+            )
+            test_result["email_sent"] = success
+            if not success:
+                test_result["error"] = "Failed to send email (check logs)"
+        except Exception as e:
+            test_result["error"] = str(e)
+            logger.error(f"Test email error: {e}", exc_info=True)
+    else:
+        test_result["error"] = connection_test.get("error", "Connection failed")
+    
+    return test_result
+
 
 @app.get("/admin", response_class=HTMLResponse)
 async def admin_panel(

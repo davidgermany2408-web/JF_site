@@ -46,10 +46,10 @@ def init_db():
         Base.metadata.create_all(bind=engine)
         
         # Добавляем недостающие колонки для существующих таблиц
-        try:
-            conn = engine.raw_connection()
-            cursor = conn.cursor()
             try:
+                conn = engine.raw_connection()
+                cursor = conn.cursor()
+                try:
                 if DATABASE_URL.startswith("sqlite"):
                     # SQLite: проверяем таблицы и добавляем колонки, если их нет (create_all не делает ALTER)
                     cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='projects'")
@@ -79,11 +79,11 @@ def init_db():
                         cursor.execute("ALTER TABLE projects ADD COLUMN IF NOT EXISTS currency_code VARCHAR(3) NOT NULL DEFAULT 'USD'")
                         cursor.execute("ALTER TABLE donations ADD COLUMN IF NOT EXISTS currency_code VARCHAR(3) NOT NULL DEFAULT 'USD'")
                         conn.commit()
-                    except Exception as e:
+                except Exception as e:
                         logger.warning(f"Could not ensure currency_code columns (use Alembic migrations in production): {e}")
-            finally:
-                conn.close()
-        except Exception as e:
+                finally:
+                    conn.close()
+            except Exception as e:
             logger.warning(f"Could not check/add missing columns: {e}")
         
         logger.info("Database tables created successfully")

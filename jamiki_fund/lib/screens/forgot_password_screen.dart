@@ -20,7 +20,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   bool _obscurePassword = true;
   String? _error;
   String? _successMessage;
-  String? _resetToken;
   bool _showResetForm = false;
 
   @override
@@ -41,14 +40,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     });
 
     try {
-      final response = await context.read<AuthProvider>().forgotPassword(
+      await context.read<AuthProvider>().forgotPassword(
             _emailController.text.trim(),
           );
 
       if (mounted) {
         setState(() {
-          _resetToken = response['reset_token'] as String?;
-          _successMessage = 'Токен восстановления отправлен. Используйте его для сброса пароля.';
+          _successMessage = 'Если указанный email существует, токен восстановления пароля был отправлен на вашу почту. Проверьте почту и введите токен ниже.';
           _showResetForm = true;
           _isLoading = false;
         });
@@ -65,9 +63,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   Future<void> _resetPassword() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_resetToken == null || _resetToken!.isEmpty) {
+    if (_resetTokenController.text.trim().isEmpty) {
       setState(() {
-        _error = 'Сначала запросите токен восстановления';
+        _error = 'Введите токен восстановления из письма';
       });
       return;
     }
@@ -424,31 +422,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         ],
                       ),
                     ),
-                    if (_resetToken != null) ...[
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.blue[900]!.withOpacity(0.3),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.blue[700]!, width: 1),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Ваш токен восстановления:',
-                              style: TextStyle(color: Colors.blue[200], fontSize: 12, fontWeight: FontWeight.bold),
-                            ),
-                            const SizedBox(height: 8),
-                            SelectableText(
-                              _resetToken!,
-                              style: TextStyle(color: Colors.blue[100], fontSize: 14, fontFamily: 'monospace'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
                   ],
                   const SizedBox(height: 32),
                   // Кнопка

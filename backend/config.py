@@ -51,3 +51,15 @@ USE_MIGRATIONS = os.getenv("USE_MIGRATIONS", "false").lower() == "true"
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"]
 ALLOWED_VIDEO_TYPES = ["video/mp4", "video/webm"]
+
+# Email настройки
+EMAIL_ENABLED = os.getenv("EMAIL_ENABLED", "false").lower() == "true"
+SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")
+SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
+SMTP_USER = os.getenv("SMTP_USER", "")
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
+FROM_EMAIL = os.getenv("FROM_EMAIL", SMTP_USER)
+FROM_NAME = os.getenv("FROM_NAME", "JamikiFund")
+
+# Frontend URL для ссылок в письмах
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:8000")

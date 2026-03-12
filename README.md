@@ -124,66 +124,66 @@ JAMIKIFUND/
 ### Backend
 
 1. **Создайте виртуальное окружение:**
-   ```bash
-   cd backend
-   python -m venv venv
-   source venv/bin/activate  # Linux/Mac
-   # или
-   venv\Scripts\activate  # Windows
-   ```
+```bash
+cd backend
+python -m venv venv
+source venv/bin/activate  # Linux/Mac
+# или
+venv\Scripts\activate  # Windows
+```
 
 2. **Установите зависимости:**
-   ```bash
-   pip install -r requirements.txt
-   ```
+```bash
+pip install -r requirements.txt
+```
 
 3. **Создайте файл `.env` в директории `backend/`:**
-   ```env
-   DATABASE_URL=sqlite:///./jamikifund.db
-   REDIS_URL=redis://localhost:6379/0
-   JWT_SECRET_KEY=your-secret-key-change-in-production
-   JWT_ALGORITHM=HS256
-   JWT_EXPIRATION_HOURS=24
-   ALLOWED_ORIGINS=http://localhost:3000,http://localhost:8000
-   ENVIRONMENT=development
-   DEBUG=false
-   USE_MIGRATIONS=false
-   ```
+```env
+DATABASE_URL=sqlite:///./jamikifund.db
+REDIS_URL=redis://localhost:6379/0
+JWT_SECRET_KEY=your-secret-key-change-in-production
+JWT_ALGORITHM=HS256
+JWT_EXPIRATION_HOURS=24
+ALLOWED_ORIGINS=http://localhost:3000,http://localhost:8000
+ENVIRONMENT=development
+DEBUG=false
+USE_MIGRATIONS=false
+```
 
 4. **Запустите приложение:**
-   ```bash
-   uvicorn main:app --reload
-   ```
-   
-   Или используйте скрипт:
-   ```bash
-   ./start.sh
-   ```
+```bash
+uvicorn main:app --reload
+```
+
+Или используйте скрипт:
+```bash
+./start.sh
+```
 
 ### Flutter App
 
 1. **Установите Flutter SDK** (если еще не установлен)
 
 2. **Перейдите в директорию приложения:**
-   ```bash
-   cd jamiki_fund
-   ```
+```bash
+cd jamiki_fund
+```
 
 3. **Установите зависимости:**
-   ```bash
-   flutter pub get
-   ```
+```bash
+flutter pub get
+```
 
 4. **Создайте файл `.env` в директории `jamiki_fund/`:**
-   ```env
-   API_BASE_URL=http://localhost:8000
-   WS_BASE_URL=ws://localhost:8000
-   ```
+```env
+API_BASE_URL=http://localhost:8000
+WS_BASE_URL=ws://localhost:8000
+```
 
 5. **Запустите приложение:**
-   ```bash
-   flutter run
-   ```
+```bash
+flutter run
+```
 
 ---
 
@@ -281,7 +281,7 @@ alembic revision --autogenerate -m "описание миграции"
 ### Быстрый старт для production
 
 1. **Генерация JWT_SECRET_KEY:**
-   ```bash
+```bash
    python -c 'import secrets; print(secrets.token_urlsafe(32))'
    ```
 
@@ -295,7 +295,7 @@ alembic revision --autogenerate -m "описание миграции"
    - Redis (рекомендуется)
 
 4. **Настройка переменных окружения:**
-   ```bash
+```bash
    JWT_SECRET_KEY=<ваш-ключ>
    ENVIRONMENT=production
    DEBUG=false
@@ -304,7 +304,7 @@ alembic revision --autogenerate -m "описание миграции"
    ```
 
 5. **Проверка:**
-   ```bash
+```bash
    curl https://your-app.railway.app/health
    ```
 
