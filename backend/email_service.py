@@ -75,10 +75,20 @@ class EmailService:
                 msg.attach(part2)
             
             # Отправка через SMTP
-            with smtplib.SMTP(self.smtp_host, self.smtp_port) as server:
-                server.starttls()
-                server.login(self.smtp_user, self.smtp_password)
-                server.send_message(msg)
+            # Используем SMTP_SSL для порта 465 или SMTP с STARTTLS для порта 587
+            if self.smtp_port == 465:
+                # Порт 465 требует SSL с самого начала
+                import ssl
+                context = ssl.create_default_context()
+                with smtplib.SMTP_SSL(self.smtp_host, self.smtp_port, timeout=30, context=context) as server:
+                    server.login(self.smtp_user, self.smtp_password)
+                    server.send_message(msg)
+            else:
+                # Порт 587 использует STARTTLS
+                with smtplib.SMTP(self.smtp_host, self.smtp_port, timeout=30) as server:
+                    server.starttls()
+                    server.login(self.smtp_user, self.smtp_password)
+                    server.send_message(msg)
             
             logger.info(f"Email sent successfully to {to_email}: {subject}")
             return True
@@ -223,11 +233,20 @@ class EmailService:
             return result
         
         try:
-            with smtplib.SMTP(self.smtp_host, self.smtp_port, timeout=10) as server:
-                server.starttls()
-                server.login(self.smtp_user, self.smtp_password)
-                result["connection"] = True
-                result["message"] = "SMTP connection successful"
+            # Используем SMTP_SSL для порта 465 или SMTP с STARTTLS для порта 587
+            if self.smtp_port == 465:
+                import ssl
+                context = ssl.create_default_context()
+                with smtplib.SMTP_SSL(self.smtp_host, self.smtp_port, timeout=30, context=context) as server:
+                    server.login(self.smtp_user, self.smtp_password)
+                    result["connection"] = True
+                    result["message"] = "SMTP connection successful"
+            else:
+                with smtplib.SMTP(self.smtp_host, self.smtp_port, timeout=30) as server:
+                    server.starttls()
+                    server.login(self.smtp_user, self.smtp_password)
+                    result["connection"] = True
+                    result["message"] = "SMTP connection successful"
         except smtplib.SMTPAuthenticationError as e:
             result["error"] = f"SMTP authentication failed: {e}"
         except smtplib.SMTPException as e:
