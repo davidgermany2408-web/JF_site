@@ -88,11 +88,34 @@ class EmailService:
                 logger.info(f"Email sent successfully to {to_email}: {subject} (status: {response.status_code})")
                 return True
             else:
-                logger.error(f"SendGrid API returned error status {response.status_code}: {response.body}")
+                # Детальная информация об ошибке
+                error_body = response.body.decode('utf-8') if hasattr(response.body, 'decode') else str(response.body)
+                logger.error(f"SendGrid API returned error status {response.status_code}: {error_body}")
+                
+                # Специальная обработка для 403 (Forbidden)
+                if response.status_code == 403:
+                    logger.error(
+                        f"SendGrid 403 Forbidden - likely causes:\n"
+                        f"1. FROM_EMAIL ({self.from_email}) is not verified in SendGrid\n"
+                        f"2. API key doesn't have 'Mail Send' permissions\n"
+                        f"3. Need to verify sender: https://app.sendgrid.com/settings/sender_auth"
+                    )
+                
                 return False
             
         except Exception as e:
-            logger.error(f"Failed to send email to {to_email}: {e}", exc_info=True)
+            error_msg = str(e)
+            logger.error(f"Failed to send email to {to_email}: {error_msg}", exc_info=True)
+            
+            # Специальная обработка для ForbiddenError
+            if "403" in error_msg or "Forbidden" in error_msg:
+                logger.error(
+                    f"SendGrid 403 Forbidden Error:\n"
+                    f"FROM_EMAIL ({self.from_email}) must be verified in SendGrid.\n"
+                    f"Go to: https://app.sendgrid.com/settings/sender_auth\n"
+                    f"Or use SendGrid sandbox domain for testing."
+                )
+            
             return False
     
     def _render_template(self, template_name: str, context: Dict[str, Any]) -> tuple:
