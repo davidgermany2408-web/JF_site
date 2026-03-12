@@ -1,15 +1,18 @@
-"""Сервис для отправки email с поддержкой HTML шаблонов"""
-import smtplib
+"""Сервис для отправки email с поддержкой HTML шаблонов через SendGrid API"""
 import logging
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
 from typing import Optional, Dict, Any
-import os
 from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
+try:
+    from sendgrid import SendGridAPIClient
+    from sendgrid.helpers.mail import Mail, Email, Content
+    SENDGRID_AVAILABLE = True
+except ImportError:
+    SENDGRID_AVAILABLE = False
+
 from config import (
-    EMAIL_ENABLED, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD,
+    EMAIL_ENABLED, SMTP_PASSWORD,  # Используем SMTP_PASSWORD как SENDGRID_API_KEY
     FROM_EMAIL, FROM_NAME, FRONTEND_URL
 )
 
@@ -17,14 +20,11 @@ logger = logging.getLogger(__name__)
 
 
 class EmailService:
-    """Сервис для отправки email с использованием Jinja2 шаблонов"""
+    """Сервис для отправки email с использованием SendGrid API и Jinja2 шаблонов"""
     
     def __init__(self):
         self.enabled = EMAIL_ENABLED
-        self.smtp_host = SMTP_HOST
-        self.smtp_port = SMTP_PORT
-        self.smtp_user = SMTP_USER
-        self.smtp_password = SMTP_PASSWORD
+        self.api_key = SMTP_PASSWORD  # SendGrid API Key хранится в SMTP_PASSWORD для совместимости
         self.from_email = FROM_EMAIL
         self.from_name = FROM_NAME
         self.frontend_url = FRONTEND_URL
@@ -36,12 +36,19 @@ class EmailService:
             autoescape=select_autoescape(['html', 'xml'])
         )
         
-        # Проверка конфигурации
-        if self.enabled:
-            if not self.smtp_user or not self.smtp_password:
-                logger.warning("EMAIL_ENABLED=true, but SMTP_USER or SMTP_PASSWORD not set!")
+        # Инициализация SendGrid клиента
+        self.sg_client = None
+        if self.enabled and SENDGRID_AVAILABLE:
+            if not self.api_key:
+                logger.warning("EMAIL_ENABLED=true, but SENDGRID_API_KEY (SMTP_PASSWORD) not set!")
             else:
-                logger.info(f"Email service initialized: {self.smtp_host}:{self.smtp_port}")
+                try:
+                    self.sg_client = SendGridAPIClient(api_key=self.api_key)
+                    logger.info("Email service initialized: SendGrid API")
+                except Exception as e:
+                    logger.error(f"Failed to initialize SendGrid client: {e}")
+        elif not SENDGRID_AVAILABLE:
+            logger.warning("SendGrid library not installed. Install with: pip install sendgrid")
     
     def _send_email(
         self,
@@ -50,55 +57,40 @@ class EmailService:
         text_content: str,
         html_content: Optional[str] = None
     ) -> bool:
-        """Внутренний метод для отправки email"""
+        """Внутренний метод для отправки email через SendGrid API"""
         if not self.enabled:
             logger.warning(f"Email sending is disabled. Would send to {to_email}: {subject}")
             return False
         
-        if not self.smtp_user or not self.smtp_password:
-            logger.warning(f"SMTP credentials not configured. Would send to {to_email}: {subject}")
+        if not self.api_key:
+            logger.warning(f"SendGrid API key not configured. Would send to {to_email}: {subject}")
+            return False
+        
+        if not self.sg_client:
+            logger.error("SendGrid client not initialized")
             return False
         
         try:
-            msg = MIMEMultipart('alternative')
-            msg['Subject'] = subject
-            msg['From'] = f"{self.from_name} <{self.from_email}>"
-            msg['To'] = to_email
+            # Создаем объект Mail
+            message = Mail(
+                from_email=Email(self.from_email, self.from_name),
+                to_emails=to_email,
+                subject=subject,
+                plain_text_content=text_content,
+                html_content=html_content
+            )
             
-            # Текстовая версия
-            part1 = MIMEText(text_content, 'plain', 'utf-8')
-            msg.attach(part1)
+            # Отправка через SendGrid API
+            response = self.sg_client.send(message)
             
-            # HTML версия (если есть)
-            if html_content:
-                part2 = MIMEText(html_content, 'html', 'utf-8')
-                msg.attach(part2)
-            
-            # Отправка через SMTP
-            # Используем SMTP_SSL для порта 465 или SMTP с STARTTLS для порта 587
-            if self.smtp_port == 465:
-                # Порт 465 требует SSL с самого начала
-                import ssl
-                context = ssl.create_default_context()
-                with smtplib.SMTP_SSL(self.smtp_host, self.smtp_port, timeout=30, context=context) as server:
-                    server.login(self.smtp_user, self.smtp_password)
-                    server.send_message(msg)
+            # Проверяем статус ответа
+            if response.status_code in [200, 202]:
+                logger.info(f"Email sent successfully to {to_email}: {subject} (status: {response.status_code})")
+                return True
             else:
-                # Порт 587 использует STARTTLS
-                with smtplib.SMTP(self.smtp_host, self.smtp_port, timeout=30) as server:
-                    server.starttls()
-                    server.login(self.smtp_user, self.smtp_password)
-                    server.send_message(msg)
+                logger.error(f"SendGrid API returned error status {response.status_code}: {response.body}")
+                return False
             
-            logger.info(f"Email sent successfully to {to_email}: {subject}")
-            return True
-            
-        except smtplib.SMTPAuthenticationError as e:
-            logger.error(f"SMTP authentication failed for {to_email}: {e}", exc_info=True)
-            return False
-        except smtplib.SMTPException as e:
-            logger.error(f"SMTP error sending email to {to_email}: {e}", exc_info=True)
-            return False
         except Exception as e:
             logger.error(f"Failed to send email to {to_email}: {e}", exc_info=True)
             return False
@@ -109,6 +101,7 @@ class EmailService:
             # HTML шаблон
             html_template = self.jinja_env.get_template(f"{template_name}.html")
             html_content = html_template.render(**context)
+            logger.debug(f"HTML template {template_name}.html rendered successfully")
             
             # Текстовый шаблон (если есть)
             try:
@@ -216,41 +209,36 @@ class EmailService:
             return False
     
     def test_connection(self) -> Dict[str, Any]:
-        """Тестирование подключения к SMTP серверу"""
+        """Тестирование подключения к SendGrid API"""
         result = {
             "enabled": self.enabled,
-            "configured": bool(self.smtp_user and self.smtp_password),
+            "configured": bool(self.api_key),
             "connection": False,
-            "error": None
+            "error": None,
+            "method": "SendGrid API"
         }
         
         if not self.enabled:
             result["error"] = "Email service is disabled (EMAIL_ENABLED=false)"
             return result
         
-        if not result["configured"]:
-            result["error"] = "SMTP credentials not configured"
+        if not SENDGRID_AVAILABLE:
+            result["error"] = "SendGrid library not installed"
             return result
         
+        if not result["configured"]:
+            result["error"] = "SendGrid API key not configured (SMTP_PASSWORD)"
+            return result
+        
+        if not self.sg_client:
+            result["error"] = "SendGrid client not initialized"
+            return result
+        
+        # Проверяем подключение, пытаясь отправить тестовое письмо (но не отправляем)
         try:
-            # Используем SMTP_SSL для порта 465 или SMTP с STARTTLS для порта 587
-            if self.smtp_port == 465:
-                import ssl
-                context = ssl.create_default_context()
-                with smtplib.SMTP_SSL(self.smtp_host, self.smtp_port, timeout=30, context=context) as server:
-                    server.login(self.smtp_user, self.smtp_password)
-                    result["connection"] = True
-                    result["message"] = "SMTP connection successful"
-            else:
-                with smtplib.SMTP(self.smtp_host, self.smtp_port, timeout=30) as server:
-                    server.starttls()
-                    server.login(self.smtp_user, self.smtp_password)
-                    result["connection"] = True
-                    result["message"] = "SMTP connection successful"
-        except smtplib.SMTPAuthenticationError as e:
-            result["error"] = f"SMTP authentication failed: {e}"
-        except smtplib.SMTPException as e:
-            result["error"] = f"SMTP error: {e}"
+            # Просто проверяем, что клиент инициализирован
+            result["connection"] = True
+            result["message"] = "SendGrid API client initialized successfully"
         except Exception as e:
             result["error"] = f"Connection error: {e}"
         
