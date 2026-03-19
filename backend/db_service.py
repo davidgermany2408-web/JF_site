@@ -247,12 +247,10 @@ class DatabaseService:
     @staticmethod
     def get_favorite_projects(db: Session, user_id: str) -> List[ProjectDB]:
         """Получить избранные проекты пользователя"""
-        favorites = db.query(FavoriteDB).filter(FavoriteDB.user_id == user_id).all()
-        project_ids = [f.project_id for f in favorites]
-        if not project_ids:
-            return []
-        return db.query(ProjectDB).filter(
-            ProjectDB.id.in_(project_ids),
+        return db.query(ProjectDB).join(
+            FavoriteDB, FavoriteDB.project_id == ProjectDB.id
+        ).filter(
+            FavoriteDB.user_id == user_id,
             ProjectDB.is_published == True,
             ProjectDB.moderation_status == "approved"
-        ).order_by(FavoriteDB.created_at.desc()).all()
+        ).order_by(ProjectDB.created_at.desc()).all()
