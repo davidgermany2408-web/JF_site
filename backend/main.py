@@ -15,9 +15,10 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 
-from config import ALLOWED_ORIGINS, ENVIRONMENT, FRONTEND_URL, FRONTEND_URL
+from config import ALLOWED_ORIGINS, ENVIRONMENT, FRONTEND_URL, SENTRY_DSN, SENTRY_ENABLED, SENTRY_ENVIRONMENT, SENTRY_TRACES_SAMPLE_RATE
 from database import get_db, init_db, check_db_connection
 from middleware import global_exception_handler, validation_exception_handler, http_exception_handler
+from monitoring import MetricsMiddleware, get_metrics
 from models_db import ProjectDB, UserDB, CommentDB, DonationDB, LikeDB, SessionDB, MediaDB, FavoriteDB  # Импорт всех моделей для регистрации в Base.metadata
 from schemas import (
     UserRegister, UserLogin, UserResponse, UserUpdate,
@@ -33,17 +34,61 @@ from utils import hash_password, verify_password, create_jwt_token, verify_jwt_t
 from config import MAX_FILE_SIZE, ALLOWED_IMAGE_TYPES, ALLOWED_VIDEO_TYPES
 from email_service import get_email_service
 
+# Настройка Sentry для отслеживания ошибок
+if SENTRY_ENABLED and SENTRY_DSN:
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.fastapi import FastApiIntegration
+        from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
+        from sentry_sdk.integrations.redis import RedisIntegration
+        from sentry_sdk.integrations.logging import LoggingIntegration
+        
+        sentry_sdk.init(
+            dsn=SENTRY_DSN,
+            environment=SENTRY_ENVIRONMENT,
+            traces_sample_rate=SENTRY_TRACES_SAMPLE_RATE,
+            profiles_sample_rate=SENTRY_TRACES_SAMPLE_RATE,
+            integrations=[
+                FastApiIntegration(transaction_style="endpoint"),
+                SqlalchemyIntegration(),
+                RedisIntegration(),
+                LoggingIntegration(
+                    level=logging.INFO,  # Capture info and above
+                    event_level=logging.ERROR  # Send errors as events
+                ),
+            ],
+            # Отправлять только в production
+            before_send=lambda event, hint: event if ENVIRONMENT == "production" else None,
+            # Игнорировать некоторые ошибки
+            ignore_errors=[
+                KeyboardInterrupt,
+                HTTPException,
+            ],
+        )
+        logger.info(f"Sentry initialized for environment: {SENTRY_ENVIRONMENT}")
+    except ImportError:
+        logger.warning("Sentry SDK not installed. Install with: pip install sentry-sdk[fastapi]")
+    except Exception as e:
+        logger.error(f"Failed to initialize Sentry: {e}")
+
 # Настройка логирования
 if ENVIRONMENT == "production":
+    # Структурированное логирование для production
     logging.basicConfig(
-        level=logging.WARNING,  # В production логируем только предупреждения и ошибки
-        format='{"time": "%(asctime)s", "level": "%(levelname)s", "message": "%(message)s", "module": "%(name)s"}',
+        level=logging.INFO,  # INFO для production (включая метрики)
+        format='{"time": "%(asctime)s", "level": "%(levelname)s", "message": "%(message)s", "module": "%(name)s", "pathname": "%(pathname)s", "lineno": %(lineno)d}',
         datefmt='%Y-%m-%d %H:%M:%S'
     )
-    # Для email сервиса включаем INFO логи даже в production для отладки
+    # Для критических модулей включаем более детальное логирование
     logging.getLogger("email_service").setLevel(logging.INFO)
+    logging.getLogger("database").setLevel(logging.WARNING)  # Меньше логов от БД
+    logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)  # Меньше SQL логов
 else:
-    logging.basicConfig(level=logging.INFO)
+    logging.basicConfig(
+        level=logging.DEBUG,
+        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S'
+    )
 logger = logging.getLogger(__name__)
 
 # Создание приложения
@@ -67,6 +112,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Метрики производительности (добавляем после CORS)
+app.add_middleware(MetricsMiddleware)
 
 # Шаблоны
 templates = Jinja2Templates(directory="templates")
@@ -105,12 +153,35 @@ async def startup_event():
         logger.warning(f"Redis connection error: {e}, continuing without cache")
     
     logger.info("Application started successfully")
+    logger.info("Metrics endpoint available at: /metrics")
+    
+    # Логируем конфигурацию мониторинга
+    if ENVIRONMENT == "production":
+        if SENTRY_ENABLED:
+            logger.info(f"Sentry monitoring enabled for environment: {SENTRY_ENVIRONMENT}")
+        else:
+            logger.info("Sentry monitoring disabled (set SENTRY_ENABLED=true and SENTRY_DSN to enable)")
 
 
 @app.get("/")
 async def root():
     """Root endpoint"""
     return {"message": "JamikiFund API", "version": "1.0.0"}
+
+
+@app.get("/metrics")
+async def get_metrics_endpoint():
+    """Endpoint для получения метрик производительности"""
+    if ENVIRONMENT == "production":
+        # В production можно добавить аутентификацию для этого endpoint
+        pass
+    
+    metrics = get_metrics()
+    return {
+        "timestamp": datetime.utcnow().isoformat(),
+        "environment": ENVIRONMENT,
+        "metrics": metrics
+    }
 
 
 @app.get("/health")
