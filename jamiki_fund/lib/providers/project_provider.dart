@@ -9,6 +9,7 @@ class ProjectProvider with ChangeNotifier {
   Project? _selectedProject;
   bool _isLoading = false;
   String? _error;
+  DateTime? _lastMyProjectsLoadAt;
 
   List<Project> get projects => _projects;
   List<Project> get myProjects => _myProjects;
@@ -33,12 +34,20 @@ class ProjectProvider with ChangeNotifier {
   }
 
   Future<void> loadMyProjects(String token) async {
+    // Prevent burst calls that can trigger backend rate limits (429).
+    if (_isLoading) return;
+    if (_lastMyProjectsLoadAt != null &&
+        DateTime.now().difference(_lastMyProjectsLoadAt!).inMilliseconds < 1200) {
+      return;
+    }
+
     _isLoading = true;
     _error = null;
     notifyListeners();
 
     try {
       _myProjects = await _projectService.getMyProjects(token);
+      _lastMyProjectsLoadAt = DateTime.now();
       _error = null;
     } catch (e) {
       _error = e.toString();

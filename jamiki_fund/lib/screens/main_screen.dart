@@ -42,16 +42,6 @@ class _MainScreenState extends State<MainScreen> {
           return const LoginScreen();
         }
 
-        // Загружаем проекты пользователя при входе
-        if (authProvider.isAuthenticated && 
-            authProvider.token != null && 
-            projectProvider.myProjects.isEmpty &&
-            !projectProvider.isLoading) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            projectProvider.loadMyProjects(authProvider.token!);
-          });
-        }
-
         return PopScope(
           canPop: false, // Предотвращаем выход из приложения при нажатии кнопки назад
           onPopInvoked: (didPop) async {
