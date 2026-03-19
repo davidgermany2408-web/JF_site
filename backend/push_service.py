@@ -1,8 +1,9 @@
 """Firebase Cloud Messaging (FCM) push service."""
+import json
 import logging
 from typing import List
 
-from config import FIREBASE_ENABLED, FIREBASE_CREDENTIALS_PATH
+from config import FIREBASE_ENABLED, FIREBASE_CREDENTIALS_PATH, FIREBASE_CREDENTIALS_JSON
 
 logger = logging.getLogger(__name__)
 
@@ -32,12 +33,19 @@ def init_push_service() -> None:
         logger.warning("firebase-admin is not installed; push notifications disabled")
         return
 
-    if not FIREBASE_CREDENTIALS_PATH:
-        logger.warning("FIREBASE_CREDENTIALS_PATH is empty; push notifications disabled")
-        return
-
     try:
-        cred = credentials.Certificate(FIREBASE_CREDENTIALS_PATH)
+        if FIREBASE_CREDENTIALS_JSON:
+            cred_info = json.loads(FIREBASE_CREDENTIALS_JSON)
+            cred = credentials.Certificate(cred_info)
+        elif FIREBASE_CREDENTIALS_PATH:
+            cred = credentials.Certificate(FIREBASE_CREDENTIALS_PATH)
+        else:
+            logger.warning(
+                "Firebase credentials are missing. Set FIREBASE_CREDENTIALS_JSON "
+                "or FIREBASE_CREDENTIALS_PATH."
+            )
+            return
+
         firebase_admin.initialize_app(cred)
         _firebase_app_initialized = True
         logger.info("Firebase push service initialized")

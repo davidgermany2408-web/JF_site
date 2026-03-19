@@ -62,6 +62,12 @@ class AuthProvider with ChangeNotifier {
       final sessionData = await _authService.checkSession(token);
       if (sessionData['user'] != null) {
         _user = User.fromJson(sessionData['user'] as Map<String, dynamic>);
+        try {
+          // Sync FCM token also for users restored from secure storage.
+          await PushNotificationService.instance.syncTokenWithBackend(token);
+        } catch (e) {
+          debugPrint('Push token sync on auto-login failed: $e');
+        }
         _isLoading = false;
         notifyListeners();
       } else {

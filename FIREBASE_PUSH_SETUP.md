@@ -40,6 +40,8 @@ Set env vars:
 ```env
 FIREBASE_ENABLED=true
 FIREBASE_CREDENTIALS_PATH=/app/firebase-service-account.json
+# or (recommended for Railway): full JSON string from service account
+# FIREBASE_CREDENTIALS_JSON={"type":"service_account",...}
 ```
 
 Install new dependency:

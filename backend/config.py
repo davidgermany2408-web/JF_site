@@ -74,3 +74,5 @@ SENTRY_PROFILES_SAMPLE_RATE = float(os.getenv("SENTRY_PROFILES_SAMPLE_RATE", "0.
 # Firebase Push Notifications
 FIREBASE_ENABLED = os.getenv("FIREBASE_ENABLED", "false").lower() == "true"
 FIREBASE_CREDENTIALS_PATH = os.getenv("FIREBASE_CREDENTIALS_PATH", "")
+# JSON string of Firebase service account (preferred on Railway if mounting files is hard)
+FIREBASE_CREDENTIALS_JSON = os.getenv("FIREBASE_CREDENTIALS_JSON", "")
