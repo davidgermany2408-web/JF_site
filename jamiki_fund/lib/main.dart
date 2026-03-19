@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'config/env.dart';
@@ -10,13 +11,22 @@ import 'providers/project_provider.dart';
 import 'providers/user_provider.dart';
 import 'providers/comment_provider.dart';
 import 'providers/favorite_provider.dart';
+import 'services/push_notification_service.dart';
+
+@pragma('vm:entry-point')
+Future<void> _firebaseBackgroundHandler(RemoteMessage message) async {
+  await PushNotificationService.firebaseBackgroundHandler(message);
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
   // Загрузка переменных окружения
   await Env.load();
-  
+
+  await PushNotificationService.instance.initialize();
+  FirebaseMessaging.onBackgroundMessage(_firebaseBackgroundHandler);
+
   runApp(const MyApp());
 }
 

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "702933604580",
+    "project_id": "jamikifund",
+    "storage_bucket": "jamikifund.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:702933604580:android:986cd56bde378d183934f1",
+        "android_client_info": {
+          "package_name": "com.example.jamiki_fund"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCUG-x0E1rbl72H-ueMaZMXM6Bx8tFeG8I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

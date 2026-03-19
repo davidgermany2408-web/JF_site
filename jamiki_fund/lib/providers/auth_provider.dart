@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models/user.dart';
 import '../services/auth_service.dart';
+import '../services/push_notification_service.dart';
 
 class AuthProvider with ChangeNotifier {
   final AuthService _authService = AuthService();
@@ -126,6 +127,11 @@ class AuthProvider with ChangeNotifier {
       if (_token != null) {
         // Сохраняем токен в безопасное хранилище
         await _secureStorage.write(key: 'auth_token', value: _token!);
+        try {
+          await PushNotificationService.instance.syncTokenWithBackend(_token!);
+        } catch (_) {
+          // Push setup is non-critical for login flow.
+        }
       }
 
       notifyListeners();
@@ -138,6 +144,11 @@ class AuthProvider with ChangeNotifier {
   Future<void> logout() async {
     if (_token != null) {
     try {
+        try {
+          await PushNotificationService.instance.unregisterTokenFromBackend(_token!);
+        } catch (_) {
+          // Ignore push unregister failures.
+        }
         await _authService.logout(_token!);
     } catch (e) {
         // Ignore logout errors

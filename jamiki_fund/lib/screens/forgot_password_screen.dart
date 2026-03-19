@@ -14,19 +14,13 @@ class ForgotPasswordScreen extends StatefulWidget {
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
-  final _resetTokenController = TextEditingController();
-  final _newPasswordController = TextEditingController();
   bool _isLoading = false;
-  bool _obscurePassword = true;
   String? _error;
   String? _successMessage;
-  bool _showResetForm = false;
 
   @override
   void dispose() {
     _emailController.dispose();
-    _resetTokenController.dispose();
-    _newPasswordController.dispose();
     super.dispose();
   }
 
@@ -46,57 +40,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
       if (mounted) {
         setState(() {
-          _successMessage = 'Если указанный email существует, токен восстановления пароля был отправлен на вашу почту. Проверьте почту и введите токен ниже.';
-          _showResetForm = true;
+          _successMessage = 'Если указанный email существует, письмо со ссылкой для восстановления пароля отправлено на вашу почту. Откройте письмо и перейдите по ссылке.';
           _isLoading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = e.toString();
-          _isLoading = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _resetPassword() async {
-    if (!_formKey.currentState!.validate()) return;
-    if (_resetTokenController.text.trim().isEmpty) {
-      setState(() {
-        _error = 'Введите токен восстановления из письма';
-      });
-      return;
-    }
-
-    setState(() {
-      _isLoading = true;
-      _error = null;
-      _successMessage = null;
-    });
-
-    try {
-      await context.read<AuthProvider>().resetPassword(
-            email: _emailController.text.trim(),
-            resetToken: _resetTokenController.text.trim(),
-            newPassword: _newPasswordController.text,
-          );
-
-      if (mounted) {
-        setState(() {
-          _successMessage = 'Пароль успешно изменен! Теперь вы можете войти.';
-          _isLoading = false;
-        });
-
-        // Через 2 секунды переходим на экран входа
-        Future.delayed(const Duration(seconds: 2), () {
-          if (mounted) {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (context) => const LoginScreen()),
-            );
-          }
         });
       }
     } catch (e) {
@@ -183,9 +128,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    _showResetForm
-                        ? 'Введите токен и новый пароль'
-                        : 'Введите email для получения токена восстановления',
+                    'Введите email для получения письма со ссылкой на восстановление пароля',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 16,
@@ -209,7 +152,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     child: TextFormField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
-                      enabled: !_showResetForm,
                       style: const TextStyle(color: Colors.white, fontSize: 16),
                       decoration: InputDecoration(
                         labelText: 'Email',
@@ -252,131 +194,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       },
                     ),
                   ),
-                  if (_showResetForm) ...[
-                    const SizedBox(height: 20),
-                    // Поле токена восстановления
-                    Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF33F0FA).withOpacity(0.1),
-                            blurRadius: 10,
-                            spreadRadius: 2,
-                          ),
-                        ],
-                      ),
-                      child: TextFormField(
-                        controller: _resetTokenController,
-                        style: const TextStyle(color: Colors.white, fontSize: 16),
-                        decoration: InputDecoration(
-                          labelText: 'Токен восстановления',
-                          labelStyle: TextStyle(color: Colors.grey[400]),
-                          hintText: 'Вставьте токен из ответа сервера',
-                          hintStyle: TextStyle(color: Colors.grey[600]),
-                          prefixIcon: Container(
-                            margin: const EdgeInsets.all(12),
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF33F0FA).withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Icon(Icons.vpn_key_outlined, color: Color(0xFF33F0FA), size: 20),
-                          ),
-                          filled: true,
-                          fillColor: Colors.grey[900]!.withOpacity(0.6),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide.none,
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide(color: Colors.grey[800]!, width: 1),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: const BorderSide(color: Color(0xFF33F0FA), width: 2),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Введите токен восстановления';
-                          }
-                          return null;
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    // Поле нового пароля
-                    Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF33F0FA).withOpacity(0.1),
-                            blurRadius: 10,
-                            spreadRadius: 2,
-                          ),
-                        ],
-                      ),
-                      child: TextFormField(
-                        controller: _newPasswordController,
-                        obscureText: _obscurePassword,
-                        style: const TextStyle(color: Colors.white, fontSize: 16),
-                        decoration: InputDecoration(
-                          labelText: 'Новый пароль',
-                          labelStyle: TextStyle(color: Colors.grey[400]),
-                          hintText: 'Введите новый пароль',
-                          hintStyle: TextStyle(color: Colors.grey[600]),
-                          prefixIcon: Container(
-                            margin: const EdgeInsets.all(12),
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF33F0FA).withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Icon(Icons.lock_outlined, color: Color(0xFF33F0FA), size: 20),
-                          ),
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                              color: Colors.grey[400],
-                            ),
-                            onPressed: () {
-                              setState(() {
-                                _obscurePassword = !_obscurePassword;
-                              });
-                            },
-                          ),
-                          filled: true,
-                          fillColor: Colors.grey[900]!.withOpacity(0.6),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide.none,
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide(color: Colors.grey[800]!, width: 1),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: const BorderSide(color: Color(0xFF33F0FA), width: 2),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-                        ),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Введите новый пароль';
-                          }
-                          if (value.length < 6) {
-                            return 'Пароль должен быть не менее 6 символов';
-                          }
-                          return null;
-                        },
-                      ),
-                    ),
-                  ],
                   if (_error != null) ...[
                     const SizedBox(height: 20),
                     Container(
@@ -441,7 +258,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     child: Material(
                       color: Colors.transparent,
                       child: InkWell(
-                        onTap: _isLoading ? null : (_showResetForm ? _resetPassword : _requestResetToken),
+                        onTap: _isLoading ? null : _requestResetToken,
                         borderRadius: BorderRadius.circular(16),
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 18),
@@ -456,7 +273,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                   ),
                                 )
                               : Text(
-                                  _showResetForm ? 'Сбросить пароль' : 'Получить токен',
+                                  'Отправить письмо',
                                   style: const TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.bold,

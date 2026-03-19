@@ -19,20 +19,21 @@ from config import ALLOWED_ORIGINS, ENVIRONMENT, FRONTEND_URL, SENTRY_DSN, SENTR
 from database import get_db, init_db, check_db_connection
 from middleware import global_exception_handler, validation_exception_handler, http_exception_handler
 from monitoring import MetricsMiddleware, get_metrics
-from models_db import ProjectDB, UserDB, CommentDB, DonationDB, LikeDB, SessionDB, MediaDB, FavoriteDB  # Импорт всех моделей для регистрации в Base.metadata
+from models_db import ProjectDB, UserDB, CommentDB, DonationDB, LikeDB, SessionDB, MediaDB, FavoriteDB, DeviceTokenDB  # Импорт всех моделей для регистрации в Base.metadata
 from schemas import (
     UserRegister, UserLogin, UserResponse, UserUpdate,
     ProjectCreate, ProjectResponse, ProjectModerate, ProjectPublish, ProjectUpdate,
     CommentCreate, CommentResponse,
     DonationCreate, DonationResponse,
     SessionResponse,
-    ForgotPasswordRequest, ResetPasswordRequest
+    ForgotPasswordRequest, ResetPasswordRequest, DeviceTokenRequest
 )
 from db_service import DatabaseService
 from cache_service import get_cache_service, CacheService
 from utils import hash_password, verify_password, create_jwt_token, verify_jwt_token
 from config import MAX_FILE_SIZE, ALLOWED_IMAGE_TYPES, ALLOWED_VIDEO_TYPES
 from email_service import get_email_service
+from push_service import init_push_service, send_push_to_tokens
 
 # Настройка логирования (должна быть ДО инициализации Sentry, чтобы использовать logger)
 if ENVIRONMENT == "production":
@@ -123,6 +124,18 @@ templates = Jinja2Templates(directory="templates")
 active_connections: List[WebSocket] = []
 
 
+def _send_push_to_user(db: Session, user_id: str, title: str, body: str, data: Optional[dict] = None) -> None:
+    """Best-effort push sender. Never raises to keep API actions stable."""
+    try:
+        tokens = DatabaseService.get_user_device_tokens(db, user_id)
+        if not tokens:
+            return
+        result = send_push_to_tokens(tokens=tokens, title=title, body=body, data=data or {})
+        logger.info(f"Push sent to user={user_id}: {result}")
+    except Exception as e:
+        logger.warning(f"Failed to send push to user {user_id}: {e}")
+
+
 @app.on_event("startup")
 async def startup_event():
     """Инициализация при старте"""
@@ -154,6 +167,7 @@ async def startup_event():
     
     logger.info("Application started successfully")
     logger.info("Metrics endpoint available at: /metrics")
+    init_push_service()
     
     # Логируем конфигурацию мониторинга
     if ENVIRONMENT == "production":
@@ -937,6 +951,15 @@ async def moderate_project(
         except Exception as e:
             logger.warning(f"Failed to send project approved email: {e}")
             # Не прерываем модерацию из-за ошибки email
+
+        # Push notification to project creator
+        _send_push_to_user(
+            db=db,
+            user_id=project.creator_id,
+            title="Проект одобрен",
+            body=f"Ваш проект \"{project.title}\" одобрен и опубликован.",
+            data={"type": "project_approved", "project_id": str(project.id)},
+        )
     
     # Логируем для отладки
     logger.info(f"Project {project_id} moderated: status={project.moderation_status}, published={project.is_published}, video_url={project.video_url}")
@@ -1003,6 +1026,17 @@ async def create_comment(
     comment_dict['project_id'] = project_id
     
     comment = DatabaseService.create_comment(db, comment_dict)
+
+    # Push project creator about a new comment
+    project = DatabaseService.get_project_by_id(db, project_id)
+    if project and project.creator_id != comment.user_id:
+        _send_push_to_user(
+            db=db,
+            user_id=project.creator_id,
+            title="Новый комментарий",
+            body=f"{comment.user_name} оставил комментарий к вашему проекту.",
+            data={"type": "new_comment", "project_id": str(project_id), "comment_id": str(comment.id)},
+        )
     
     # WebSocket уведомление
     await broadcast_message({
@@ -1097,6 +1131,57 @@ async def get_favorites(token: str = Query(...), db: Session = Depends(get_db)):
 
 # ==================== Донаты ====================
 
+@app.post("/api/v1/notifications/device-token")
+async def register_device_token(
+    payload: DeviceTokenRequest,
+    token: str = Query(...),
+    db: Session = Depends(get_db),
+):
+    """Register or update FCM device token for current user."""
+    session = DatabaseService.get_session(db, token)
+    if not session:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+    DatabaseService.upsert_device_token(
+        db=db,
+        user_id=session.user_id,
+        token=payload.token,
+        platform=payload.platform,
+    )
+    return {"status": "ok"}
+
+
+@app.delete("/api/v1/notifications/device-token")
+async def unregister_device_token(
+    token: str = Query(...),
+    device_token: str = Query(...),
+    db: Session = Depends(get_db),
+):
+    """Unregister FCM device token for current user."""
+    session = DatabaseService.get_session(db, token)
+    if not session:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+    deleted = DatabaseService.delete_device_token(db, session.user_id, device_token)
+    return {"status": "ok", "deleted": deleted}
+
+
+@app.post("/api/v1/notifications/test")
+async def send_test_push(
+    token: str = Query(...),
+    title: str = Query("JamikiFund"),
+    body: str = Query("Тестовое push-уведомление"),
+    db: Session = Depends(get_db),
+):
+    """Send test push notification to current user's devices."""
+    session = DatabaseService.get_session(db, token)
+    if not session:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+    tokens = DatabaseService.get_user_device_tokens(db, session.user_id)
+    result = send_push_to_tokens(tokens=tokens, title=title, body=body)
+    return {"status": "ok", "devices": len(tokens), "result": result}
+
 @app.post("/api/v1/projects/{project_id}/support", response_model=DonationResponse)
 async def support_project(project_id: str, donation_data: DonationCreate, db: Session = Depends(get_db)):
     """Поддержать проект (сделать донат)"""
@@ -1111,6 +1196,24 @@ async def support_project(project_id: str, donation_data: DonationCreate, db: Se
     donation_dict["currency_code"] = getattr(project, "currency_code", "USD")
     
     donation = DatabaseService.create_donation(db, donation_dict)
+
+    # Push project creator about a new donation
+    if project.creator_id != donation.user_id:
+        donor = DatabaseService.get_user_by_id(db, donation.user_id)
+        donor_name = donor.name if donor else "Пользователь"
+        amount = f"{donation.amount:.0f} {getattr(project, 'currency_code', 'USD')}"
+        _send_push_to_user(
+            db=db,
+            user_id=project.creator_id,
+            title="Новый донат",
+            body=f"{donor_name} поддержал ваш проект на {amount}.",
+            data={
+                "type": "new_donation",
+                "project_id": str(project_id),
+                "donation_id": str(donation.id),
+                "amount": str(donation.amount),
+            },
+        )
     
     # Инвалидация кэша проекта
     cache_service = await get_cache_service()

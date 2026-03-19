@@ -32,6 +32,12 @@ class ResetPasswordRequest(BaseModel):
     new_password: str
 
 
+class DeviceTokenRequest(BaseModel):
+    """Схема регистрации FCM токена устройства"""
+    token: str
+    platform: Optional[str] = None
+
+
 class UserUpdate(BaseModel):
     """Схема обновления пользователя"""
     name: Optional[str] = None

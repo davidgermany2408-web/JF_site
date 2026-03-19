@@ -167,3 +167,19 @@ class FavoriteDB(Base):
     __table_args__ = (
         Index('idx_favorites_user_project', 'user_id', 'project_id', unique=True),
     )
+
+
+class DeviceTokenDB(Base):
+    """FCM device token for push notifications"""
+    __tablename__ = "device_tokens"
+
+    id = Column(String, primary_key=True, default=generate_uuid, index=True)
+    user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
+    token = Column(String, nullable=False, unique=True, index=True)
+    platform = Column(String, nullable=True, index=True)  # android / ios / web
+    created_at = Column(DateTime, default=func.now(), nullable=False, index=True)
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now(), nullable=False)
+
+    __table_args__ = (
+        Index('idx_device_tokens_user_platform', 'user_id', 'platform'),
+    )

@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func, and_, or_
 from typing import List, Optional
 from datetime import datetime
-from models_db import UserDB, ProjectDB, CommentDB, DonationDB, LikeDB, SessionDB, FavoriteDB
+from models_db import UserDB, ProjectDB, CommentDB, DonationDB, LikeDB, SessionDB, FavoriteDB, DeviceTokenDB
 import logging
 
 logger = logging.getLogger(__name__)
@@ -254,3 +254,38 @@ class DatabaseService:
             ProjectDB.is_published == True,
             ProjectDB.moderation_status == "approved"
         ).order_by(ProjectDB.created_at.desc()).all()
+
+    @staticmethod
+    def upsert_device_token(db: Session, user_id: str, token: str, platform: Optional[str] = None):
+        """Создать или обновить токен устройства для push"""
+        existing = db.query(DeviceTokenDB).filter(DeviceTokenDB.token == token).first()
+        if existing:
+            existing.user_id = user_id
+            existing.platform = platform
+            db.commit()
+            return existing
+
+        entity = DeviceTokenDB(user_id=user_id, token=token, platform=platform)
+        db.add(entity)
+        db.commit()
+        db.refresh(entity)
+        return entity
+
+    @staticmethod
+    def delete_device_token(db: Session, user_id: str, token: str) -> bool:
+        """Удалить токен устройства пользователя"""
+        entity = db.query(DeviceTokenDB).filter(
+            DeviceTokenDB.user_id == user_id,
+            DeviceTokenDB.token == token
+        ).first()
+        if not entity:
+            return False
+        db.delete(entity)
+        db.commit()
+        return True
+
+    @staticmethod
+    def get_user_device_tokens(db: Session, user_id: str) -> List[str]:
+        """Получить все device tokens пользователя"""
+        rows = db.query(DeviceTokenDB.token).filter(DeviceTokenDB.user_id == user_id).all()
+        return [row[0] for row in rows]
