@@ -34,7 +34,27 @@ from utils import hash_password, verify_password, create_jwt_token, verify_jwt_t
 from config import MAX_FILE_SIZE, ALLOWED_IMAGE_TYPES, ALLOWED_VIDEO_TYPES
 from email_service import get_email_service
 
-# Настройка Sentry для отслеживания ошибок
+# Настройка логирования (должна быть ДО инициализации Sentry, чтобы использовать logger)
+if ENVIRONMENT == "production":
+    # Структурированное логирование для production
+    logging.basicConfig(
+        level=logging.INFO,  # INFO для production (включая метрики)
+        format='{"time": "%(asctime)s", "level": "%(levelname)s", "message": "%(message)s", "module": "%(name)s", "pathname": "%(pathname)s", "lineno": %(lineno)d}',
+        datefmt='%Y-%m-%d %H:%M:%S'
+    )
+    # Для критических модулей включаем более детальное логирование
+    logging.getLogger("email_service").setLevel(logging.INFO)
+    logging.getLogger("database").setLevel(logging.WARNING)  # Меньше логов от БД
+    logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)  # Меньше SQL логов
+else:
+    logging.basicConfig(
+        level=logging.DEBUG,
+        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S'
+    )
+logger = logging.getLogger(__name__)
+
+# Настройка Sentry для отслеживания ошибок (после создания logger)
 if SENTRY_ENABLED and SENTRY_DSN:
     try:
         import sentry_sdk
@@ -42,7 +62,7 @@ if SENTRY_ENABLED and SENTRY_DSN:
         from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
         from sentry_sdk.integrations.redis import RedisIntegration
         from sentry_sdk.integrations.logging import LoggingIntegration
-        
+
         sentry_sdk.init(
             dsn=SENTRY_DSN,
             environment=SENTRY_ENVIRONMENT,
@@ -70,26 +90,6 @@ if SENTRY_ENABLED and SENTRY_DSN:
         logger.warning("Sentry SDK not installed. Install with: pip install sentry-sdk[fastapi]")
     except Exception as e:
         logger.error(f"Failed to initialize Sentry: {e}")
-
-# Настройка логирования
-if ENVIRONMENT == "production":
-    # Структурированное логирование для production
-    logging.basicConfig(
-        level=logging.INFO,  # INFO для production (включая метрики)
-        format='{"time": "%(asctime)s", "level": "%(levelname)s", "message": "%(message)s", "module": "%(name)s", "pathname": "%(pathname)s", "lineno": %(lineno)d}',
-        datefmt='%Y-%m-%d %H:%M:%S'
-    )
-    # Для критических модулей включаем более детальное логирование
-    logging.getLogger("email_service").setLevel(logging.INFO)
-    logging.getLogger("database").setLevel(logging.WARNING)  # Меньше логов от БД
-    logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)  # Меньше SQL логов
-else:
-    logging.basicConfig(
-        level=logging.DEBUG,
-        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-        datefmt='%Y-%m-%d %H:%M:%S'
-    )
-logger = logging.getLogger(__name__)
 
 # Создание приложения
 app = FastAPI(title="JamikiFund API", version="1.0.0")
