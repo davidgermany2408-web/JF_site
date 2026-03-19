@@ -7,7 +7,7 @@ class PushNotificationService {
   PushNotificationService._();
   static final PushNotificationService instance = PushNotificationService._();
 
-  final FirebaseMessaging _messaging = FirebaseMessaging.instance;
+  late FirebaseMessaging _messaging;
   String? _fcmToken;
 
   static Future<void> firebaseBackgroundHandler(RemoteMessage message) async {
@@ -16,6 +16,8 @@ class PushNotificationService {
 
   Future<void> initialize() async {
     await Firebase.initializeApp();
+
+    _messaging = FirebaseMessaging.instance;
 
     FirebaseMessaging.onBackgroundMessage(firebaseBackgroundHandler);
 
