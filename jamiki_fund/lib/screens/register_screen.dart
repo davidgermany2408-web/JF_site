@@ -23,6 +23,64 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _obscureConfirmPassword = true;
   String? _error;
 
+  String? _validatePassword(String? value) {
+    if (value == null || value.isEmpty) {
+      return 'Введите пароль';
+    }
+    if (value.length < 8) {
+      return 'Минимум 8 символов';
+    }
+    if (value.length > 100) {
+      return 'Пароль не должен превышать 100 символов';
+    }
+    if (!RegExp(r'[A-Z]').hasMatch(value)) {
+      return 'Добавьте хотя бы одну заглавную букву';
+    }
+    if (!RegExp(r'[a-z]').hasMatch(value)) {
+      return 'Добавьте хотя бы одну строчную букву';
+    }
+    if (!RegExp(r'[0-9]').hasMatch(value)) {
+      return 'Добавьте хотя бы одну цифру';
+    }
+    if (!RegExp(r'[^A-Za-z0-9]').hasMatch(value)) {
+      return 'Добавьте хотя бы один спецсимвол';
+    }
+    return null;
+  }
+
+  String _formatRegistrationError(String message) {
+    final normalizedMessage = message.toLowerCase();
+    final isPasswordError =
+        normalizedMessage.contains('password') ||
+        normalizedMessage.contains('парол') ||
+        normalizedMessage.contains('uppercase') ||
+        normalizedMessage.contains('lowercase') ||
+        normalizedMessage.contains('special') ||
+        normalizedMessage.contains('digit') ||
+        normalizedMessage.contains('number') ||
+        normalizedMessage.contains('8 characters') ||
+        normalizedMessage.contains('8 chars') ||
+        normalizedMessage.contains('minimum 8') ||
+        normalizedMessage.contains('min 8');
+
+    if (isPasswordError) {
+      return 'Пароль должен содержать минимум 8 символов, заглавную и строчную буквы, цифру и спецсимвол.';
+    }
+
+    return message;
+  }
+
+  void _showErrorSnackBar(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.red[700],
+        ),
+      );
+  }
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -54,11 +112,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
         );
       }
     } catch (e) {
+      final rawMessage = e.toString().replaceFirst('Exception: ', '');
+      final formattedMessage = _formatRegistrationError(rawMessage);
+
       if (mounted) {
         setState(() {
-          _error = e.toString();
+          _error = formattedMessage;
           _isLoading = false;
         });
+        _showErrorSnackBar(formattedMessage);
       }
     }
   }
@@ -315,19 +377,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           borderSide: const BorderSide(color: Color(0xFF33F0FA), width: 2),
                         ),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+                        helperText: 'Минимум 8 символов, заглавная, строчная, цифра и спецсимвол',
+                        helperMaxLines: 2,
+                        helperStyle: TextStyle(color: Colors.grey[500], fontSize: 12),
                       ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Введите пароль';
-                        }
-                        if (value.length < 6) {
-                          return 'Пароль должен быть не менее 6 символов';
-                        }
-                        if (value.length > 100) {
-                          return 'Пароль не должен превышать 100 символов';
-                        }
-                        return null;
-                      },
+                      validator: _validatePassword,
                     ),
                   ),
                   const SizedBox(height: 20),

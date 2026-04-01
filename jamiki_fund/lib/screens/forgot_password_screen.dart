@@ -18,6 +18,17 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   String? _error;
   String? _successMessage;
 
+  void _showSnackBar(String message, {required bool isError}) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: isError ? Colors.red[700] : Colors.green[700],
+        ),
+      );
+  }
+
   @override
   void dispose() {
     _emailController.dispose();
@@ -34,22 +45,28 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     });
 
     try {
-      await context.read<AuthProvider>().forgotPassword(
+      final response = await context.read<AuthProvider>().forgotPassword(
             _emailController.text.trim(),
           );
+      final successMessage = (response['message'] as String?) ??
+          'Письмо отправлено на почту. Проверьте входящие и перейдите по ссылке для восстановления пароля.';
 
       if (mounted) {
         setState(() {
-          _successMessage = 'Если указанный email существует, письмо со ссылкой для восстановления пароля отправлено на вашу почту. Откройте письмо и перейдите по ссылке.';
+          _successMessage = successMessage;
           _isLoading = false;
         });
+        _showSnackBar(successMessage, isError: false);
       }
     } catch (e) {
+      final errorMessage = e.toString().replaceFirst('Exception: ', '');
+
       if (mounted) {
         setState(() {
-          _error = e.toString();
+          _error = errorMessage;
           _isLoading = false;
         });
+        _showSnackBar(errorMessage, isError: true);
       }
     }
   }

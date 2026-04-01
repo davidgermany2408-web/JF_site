@@ -373,8 +373,7 @@ async def forgot_password(request: Request, forgot_data: ForgotPasswordRequest, 
     """Запрос на восстановление пароля"""
     user = DatabaseService.get_user_by_email(db, forgot_data.email)
     if not user:
-        # Для безопасности не сообщаем, что пользователь не найден
-        return {"message": "If the email exists, a password reset token has been generated"}
+        raise HTTPException(status_code=404, detail="Пользователь с такой почтой не существует")
     
     # Генерируем токен восстановления (начинается с "reset_")
     reset_token = f"reset_{create_jwt_token(user.id)}"
@@ -399,10 +398,9 @@ async def forgot_password(request: Request, forgot_data: ForgotPasswordRequest, 
         )
     except Exception as e:
         logger.error(f"Failed to send password reset email to {forgot_data.email}: {e}")
-        # В случае ошибки отправки email, все равно возвращаем успешный ответ для безопасности
+        raise HTTPException(status_code=500, detail="Не удалось отправить письмо для восстановления пароля")
     
-    # Всегда возвращаем одинаковый ответ для безопасности (не возвращаем токен!)
-    return {"message": "If the email exists, a password reset token has been sent to your email"}
+    return {"message": "Письмо для восстановления пароля отправлено на почту"}
 
 
 @app.post("/api/v1/auth/reset-password")
@@ -599,11 +597,11 @@ async def reset_password_page(
                 </div>
                 <div class="form-group">
                     <label>Новый пароль:</label>
-                    <input type="password" id="password" required minlength="6" placeholder="Минимум 6 символов">
+                    <input type="password" id="password" required minlength="8" placeholder="Минимум 8 символов">
                 </div>
                 <div class="form-group">
                     <label>Подтвердите пароль:</label>
-                    <input type="password" id="confirmPassword" required minlength="6" placeholder="Повторите пароль">
+                    <input type="password" id="confirmPassword" required minlength="8" placeholder="Повторите пароль">
                 </div>
                 <button type="submit">Сбросить пароль</button>
             </form>
@@ -624,9 +622,16 @@ async def reset_password_page(
                     return;
                 }}
                 
-                if (password.length < 6) {{
+                if (password.length < 8) {{
                     messageDiv.className = 'message error';
-                    messageDiv.textContent = 'Пароль должен быть минимум 6 символов!';
+                    messageDiv.textContent = 'Пароль должен содержать минимум 8 символов.';
+                    messageDiv.style.display = 'block';
+                    return;
+                }}
+
+                if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {{
+                    messageDiv.className = 'message error';
+                    messageDiv.textContent = 'Пароль должен содержать заглавную и строчную букву, цифру и спецсимвол.';
                     messageDiv.style.display = 'block';
                     return;
                 }}

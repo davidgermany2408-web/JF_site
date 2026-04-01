@@ -13,6 +13,10 @@ class ApiErrorHelper {
         
         case DioExceptionType.badResponse:
           final statusCode = error.response?.statusCode;
+          final responseMessage = _extractResponseMessage(error.response?.data);
+          if (responseMessage != null && responseMessage.isNotEmpty) {
+            return responseMessage;
+          }
           if (statusCode == 401) {
             return 'Неверный email или пароль';
           } else if (statusCode == 403) {
@@ -69,5 +73,27 @@ class ApiErrorHelper {
     }
     
     return error.toString();
+  }
+
+  static String? _extractResponseMessage(dynamic data) {
+    if (data is Map<String, dynamic>) {
+      final detail = data['detail'];
+      if (detail is String && detail.isNotEmpty) {
+        return detail;
+      }
+
+      final errors = data['errors'];
+      if (errors is List && errors.isNotEmpty) {
+        final firstError = errors.first;
+        if (firstError is Map<String, dynamic>) {
+          final message = firstError['msg'];
+          if (message is String && message.isNotEmpty) {
+            return message;
+          }
+        }
+      }
+    }
+
+    return null;
   }
 }

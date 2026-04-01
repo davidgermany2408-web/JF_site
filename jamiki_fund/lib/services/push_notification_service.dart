@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../config/env.dart';
 
 class PushNotificationService {
@@ -8,6 +9,8 @@ class PushNotificationService {
   static final PushNotificationService instance = PushNotificationService._();
 
   late FirebaseMessaging _messaging;
+  final FlutterLocalNotificationsPlugin _localNotifications =
+      FlutterLocalNotificationsPlugin();
   String? _fcmToken;
 
   static Future<void> firebaseBackgroundHandler(RemoteMessage message) async {
@@ -18,6 +21,7 @@ class PushNotificationService {
     await Firebase.initializeApp();
 
     _messaging = FirebaseMessaging.instance;
+    await _initializeLocalNotifications();
 
     FirebaseMessaging.onBackgroundMessage(firebaseBackgroundHandler);
 
@@ -36,6 +40,49 @@ class PushNotificationService {
     _messaging.onTokenRefresh.listen((token) {
       _fcmToken = token;
     });
+
+    // Show heads-up notification when app is in foreground.
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
+      await _showForegroundNotification(message);
+    });
+  }
+
+  Future<void> _initializeLocalNotifications() async {
+    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const settings = InitializationSettings(android: androidSettings);
+    await _localNotifications.initialize(settings);
+
+    const channel = AndroidNotificationChannel(
+      'jamiki_push_channel',
+      'Jamiki Push Notifications',
+      description: 'Push notifications from JamikiFund',
+      importance: Importance.high,
+    );
+
+    final androidImpl = _localNotifications
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    await androidImpl?.createNotificationChannel(channel);
+  }
+
+  Future<void> _showForegroundNotification(RemoteMessage message) async {
+    final notification = message.notification;
+    if (notification == null) return;
+
+    const androidDetails = AndroidNotificationDetails(
+      'jamiki_push_channel',
+      'Jamiki Push Notifications',
+      channelDescription: 'Push notifications from JamikiFund',
+      importance: Importance.high,
+      priority: Priority.high,
+    );
+
+    const details = NotificationDetails(android: androidDetails);
+    await _localNotifications.show(
+      notification.hashCode,
+      notification.title ?? 'JamikiFund',
+      notification.body ?? '',
+      details,
+    );
   }
 
   Future<void> syncTokenWithBackend(String authToken) async {

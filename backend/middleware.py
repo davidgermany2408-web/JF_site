@@ -22,12 +22,14 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     """Обработчик ошибок валидации"""
-    logger.warning(f"Validation error: {exc.errors()}")
+    errors = exc.errors()
+    logger.warning(f"Validation error: {errors}")
+    detail = errors[0].get("msg") if errors and isinstance(errors[0], dict) else "Validation error"
     return JSONResponse(
         status_code=422,
         content={
-            "detail": "Validation error",
-            "errors": exc.errors()
+            "detail": detail,
+            "errors": errors
         }
     )
 

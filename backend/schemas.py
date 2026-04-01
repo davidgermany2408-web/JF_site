@@ -7,11 +7,32 @@ from datetime import datetime
 CurrencyCode = constr(min_length=3, max_length=3, regex=r"^[A-Z]{3}$")
 
 
+def validate_password_strength(password: str) -> str:
+    """Проверка сложности пароля с понятными сообщениями для клиента."""
+    if len(password) < 8:
+        raise ValueError("Пароль должен содержать минимум 8 символов")
+    if len(password) > 100:
+        raise ValueError("Пароль не должен превышать 100 символов")
+    if not any(char.isupper() for char in password):
+        raise ValueError("Пароль должен содержать хотя бы одну заглавную букву")
+    if not any(char.islower() for char in password):
+        raise ValueError("Пароль должен содержать хотя бы одну строчную букву")
+    if not any(char.isdigit() for char in password):
+        raise ValueError("Пароль должен содержать хотя бы одну цифру")
+    if not any(not char.isalnum() for char in password):
+        raise ValueError("Пароль должен содержать хотя бы один спецсимвол")
+    return password
+
+
 class UserRegister(BaseModel):
     """Схема регистрации пользователя"""
     email: EmailStr
     name: str
     password: str
+
+    @validator("password")
+    def validate_password(cls, value: str) -> str:
+        return validate_password_strength(value)
 
 
 class UserLogin(BaseModel):
@@ -30,6 +51,10 @@ class ResetPasswordRequest(BaseModel):
     email: EmailStr
     reset_token: str
     new_password: str
+
+    @validator("new_password")
+    def validate_new_password(cls, value: str) -> str:
+        return validate_password_strength(value)
 
 
 class DeviceTokenRequest(BaseModel):
