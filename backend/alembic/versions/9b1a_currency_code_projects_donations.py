@@ -1,7 +1,7 @@
-"""Add currency_code to projects and donations
+"""Add currency_code to projects and donations.
 
 Revision ID: 9b1a_currency_code
-Revises: 58623ea12f0f
+Revises: 001_add_missing_columns
 Create Date: 2026-01-17
 
 """
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision = "9b1a_currency_code"
-down_revision = "58623ea12f0f"
+down_revision = "001_add_missing_columns"
 branch_labels = None
 depends_on = None
 
