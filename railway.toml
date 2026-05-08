@@ -4,6 +4,7 @@ dockerfilePath = "Dockerfile"
 buildContext = "."
 
 [deploy]
+preDeployCommand = "alembic upgrade head"
 startCommand = "./entrypoint.sh"
 healthcheckPath = "/health"
 healthcheckTimeout = 300
