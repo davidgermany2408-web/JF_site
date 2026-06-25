@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Диаграмма развёртывания — JamikiFund</title>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <style>
+    body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #fff; }
+    .toolbar {
+      position: sticky; top: 0; background: #fff;
+      border-bottom: 1px solid #ddd; padding: 12px 20px; z-index: 10;
+    }
+    .toolbar h1 { margin: 0 0 8px; font-size: 1.05rem; }
+    .toolbar p { margin: 0 0 10px; font-size: 13px; color: #555; }
+    button {
+      background: #003650; color: #fff; border: none;
+      padding: 10px 16px; border-radius: 6px; cursor: pointer; font-size: 14px;
+    }
+    main { padding: 20px; display: flex; justify-content: center; }
+    .wrap {
+      background: #f2f2f2;
+      padding: 20px;
+      border: 1px solid #ccc;
+      text-align: center;
+    }
+    .wrap img, .wrap object {
+      max-width: 100%;
+      height: auto;
+      border: 1px solid #bbb;
+    }
+    .note { margin-top: 12px; font-size: 12px; color: #666; }
+  </style>
+</head>
+<body>
+  <header class="toolbar">
+    <h1>JamikiFund — диаграмма развёртывания</h1>
+    <p>Русский текст в SVG (Segoe UI) — без «кракозябр» PlantUML.</p>
+    <button type="button" id="btn-png">Скачать PNG</button>
+    <p id="status" style="font-size:12px;color:#666;margin-top:8px;"></p>
+  </header>
+  <main>
+    <div class="wrap" id="export-area">
+      <object type="image/svg+xml" data="jamikifund-deployment-diagram.svg" width="1280" height="920">
+        <img src="jamikifund-deployment-diagram.svg" alt="Диаграмма развёртывания" width="1280"/>
+      </object>
+      <p class="note">Если картинка не видна — откройте файл <strong>jamikifund-deployment-diagram.svg</strong> в браузере.</p>
+    </div>
+  </main>
+  <script>
+    document.getElementById("btn-png").onclick = async function () {
+      var btn = this;
+      var st = document.getElementById("status");
+      btn.disabled = true;
+      st.textContent = "Создание PNG…";
+      try {
+        var r = await fetch("jamikifund-deployment-diagram.svg");
+        var svgText = await r.text();
+        var blob = new Blob([svgText], { type: "image/svg+xml;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var img = new Image();
+        await new Promise(function (res, rej) {
+          img.onload = res;
+          img.onerror = rej;
+          img.src = url;
+        });
+        var canvas = document.createElement("canvas");
+        canvas.width = 2560;
+        canvas.height = 1840;
+        var ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#f2f2f2";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        canvas.toBlob(function (b) {
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(b);
+          a.download = "diagramma-razvertyvaniya-jamikifund.png";
+          a.click();
+          st.textContent = "Сохранено: diagramma-razvertyvaniya-jamikifund.png";
+          btn.disabled = false;
+        }, "image/png");
+      } catch (e) {
+        st.textContent = "Ошибка: " + e.message + " — откройте .svg и сохраните вручную.";
+        btn.disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>
