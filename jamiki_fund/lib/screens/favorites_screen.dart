@@ -7,7 +7,6 @@ import '../models/project.dart';
 import '../widgets/loading_animation.dart';
 import 'project_detail_screen.dart';
 import '../theme/app_theme.dart';
-import '../utils/currency.dart';
 
 class FavoritesScreen extends StatefulWidget {
   const FavoritesScreen({super.key});
@@ -154,6 +153,11 @@ class _FavoriteProjectCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Вычисляем прогресс волонтеров
+    final volunteerProgress = project.maxVolunteers > 0
+        ? (project.volunteersCount / project.maxVolunteers * 100).clamp(0.0, 100.0)
+        : 0.0;
+
     return Card(
       color: Colors.grey[900],
       elevation: 2,
@@ -230,7 +234,7 @@ class _FavoriteProjectCard extends StatelessWidget {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(4),
                     child: LinearProgressIndicator(
-                      value: project.progress / 100,
+                      value: volunteerProgress / 100,
                       minHeight: 4,
                       backgroundColor: Colors.grey[800],
                       valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF33F0FA)),
@@ -238,7 +242,7 @@ class _FavoriteProjectCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${project.progress.toStringAsFixed(0)}% • ${formatMoney(project.current, project.currencyCode, fractionDigits: 0)}',
+                    '${volunteerProgress.toStringAsFixed(0)}% • ${project.volunteersCount} / ${project.maxVolunteers} волонтеров',
                     style: TextStyle(
                       fontSize: 12,
                       color: Colors.grey[400],

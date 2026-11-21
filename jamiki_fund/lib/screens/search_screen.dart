@@ -6,7 +6,6 @@ import '../models/project.dart';
 import '../config/env.dart';
 import '../widgets/loading_animation.dart';
 import 'project_detail_screen.dart';
-import '../utils/currency.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -49,11 +48,10 @@ class _SearchScreenState extends State<SearchScreen> {
     {'value': 'newest', 'label': 'Новые', 'icon': Icons.access_time, 'description': 'Сначала новые проекты'},
     {'value': 'oldest', 'label': 'Старые', 'icon': Icons.history, 'description': 'Сначала старые проекты'},
     {'value': 'popular', 'label': 'Популярные', 'icon': Icons.trending_up, 'description': 'По популярности'},
-    {'value': 'goal_high', 'label': 'Высокая цель', 'icon': Icons.arrow_upward, 'description': 'От высокой цели'},
-    {'value': 'goal_low', 'label': 'Низкая цель', 'icon': Icons.arrow_downward, 'description': 'От низкой цели'},
-    {'value': 'progress_high', 'label': 'Больше собрано', 'icon': Icons.percent, 'description': 'По сумме собранных средств'},
+    {'value': 'volunteers_high', 'label': 'Больше волонтеров', 'icon': Icons.people, 'description': 'От большего числа волонтеров'},
+    {'value': 'volunteers_low', 'label': 'Меньше волонтеров', 'icon': Icons.people_outline, 'description': 'От меньшего числа волонтеров'},
+    {'value': 'progress_high', 'label': 'Больше заполнено', 'icon': Icons.percent, 'description': 'По проценту заполнения волонтерами'},
     {'value': 'deadline', 'label': 'По дедлайну', 'icon': Icons.calendar_today, 'description': 'Ближайший дедлайн'},
-    {'value': 'supporters', 'label': 'Больше поддержавших', 'icon': Icons.people, 'description': 'По количеству поддержавших'},
   ];
 
   bool _showFilters = false;
@@ -99,17 +97,21 @@ class _SearchScreenState extends State<SearchScreen> {
         filtered.sort((a, b) => a.createdAt.compareTo(b.createdAt));
         break;
       case 'popular':
-        filtered.sort((a, b) => (b.likesCount + b.commentsCount + b.supportersCount)
-            .compareTo(a.likesCount + a.commentsCount + a.supportersCount));
+        filtered.sort((a, b) => (b.likesCount + b.commentsCount + b.volunteersCount)
+            .compareTo(a.likesCount + a.commentsCount + a.volunteersCount));
         break;
-      case 'goal_high':
-        filtered.sort((a, b) => b.goal.compareTo(a.goal));
+      case 'volunteers_high':
+        filtered.sort((a, b) => b.volunteersCount.compareTo(a.volunteersCount));
         break;
-      case 'goal_low':
-        filtered.sort((a, b) => a.goal.compareTo(b.goal));
+      case 'volunteers_low':
+        filtered.sort((a, b) => a.volunteersCount.compareTo(b.volunteersCount));
         break;
       case 'progress_high':
-        filtered.sort((a, b) => b.current.compareTo(a.current));
+        filtered.sort((a, b) {
+          final aProgress = a.maxVolunteers > 0 ? a.volunteersCount / a.maxVolunteers : 0;
+          final bProgress = b.maxVolunteers > 0 ? b.volunteersCount / b.maxVolunteers : 0;
+          return bProgress.compareTo(aProgress);
+        });
         break;
       case 'deadline':
         filtered.sort((a, b) {
@@ -118,9 +120,6 @@ class _SearchScreenState extends State<SearchScreen> {
           if (b.deadline == null) return -1;
           return a.deadline!.compareTo(b.deadline!);
         });
-        break;
-      case 'supporters':
-        filtered.sort((a, b) => b.supportersCount.compareTo(a.supportersCount));
         break;
       case 'newest':
       default:
@@ -575,6 +574,12 @@ class _ProjectGridCard extends StatelessWidget {
 
   const _ProjectGridCard({required this.project});
 
+  // Вычисляем прогресс волонтеров
+  double get _volunteerProgress {
+    if (project.maxVolunteers <= 0) return 0.0;
+    return (project.volunteersCount / project.maxVolunteers * 100).clamp(0.0, 100.0);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -680,7 +685,7 @@ class _ProjectGridCard extends StatelessWidget {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(4),
                     child: LinearProgressIndicator(
-                      value: project.progress / 100,
+                      value: _volunteerProgress / 100,
                       minHeight: 6,
                       backgroundColor: Colors.grey[200],
                       valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF33F0FA)),
@@ -691,7 +696,7 @@ class _ProjectGridCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        '${project.progress.toStringAsFixed(0)}%',
+                        '${_volunteerProgress.toStringAsFixed(0)}%',
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
@@ -699,7 +704,7 @@ class _ProjectGridCard extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        formatMoney(project.current, project.currencyCode, fractionDigits: 0),
+                        '${project.volunteersCount} / ${project.maxVolunteers} волонтеров',
                         style: TextStyle(
                           fontSize: 11,
                           color: Colors.grey[600],

@@ -11,7 +11,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 # Импортируем модели и Base
 from database import Base
-from models_db import UserDB, ProjectDB, CommentDB, DonationDB, LikeDB, SessionDB
+from models_db import UserDB, ProjectDB, CommentDB, LikeDB, SessionDB, VolunteerParticipationDB
+
 
 # this is the Alembic Config object
 config = context.config

@@ -37,25 +37,32 @@ class UserDB(Base):
 
 
 class ProjectDB(Base):
-    """Модель проекта"""
+    """Модель волонтерского проекта"""
     __tablename__ = "projects"
-    
+
     id = Column(String, primary_key=True, default=generate_uuid, index=True)
     title = Column(String, nullable=False, index=True)
     description = Column(Text, nullable=False)
-    goal = Column(Float, nullable=False)
-    current = Column(Float, default=0.0, nullable=False)
+    # Удалено для волонтерского проекта (закомментировано для сохранения истории)
+    # goal = Column(Float, nullable=False)
+    # current = Column(Float, default=0.0, nullable=False)
     # ISO 4217 currency code, e.g. USD, RUB, UZS, KZT
-    currency_code = Column(String(3), default="USD", nullable=False)
+    # currency_code = Column(String(3), default="USD", nullable=False)
+    # Для волонтерских проектов вместо цели по деньгам указываем:
+    max_volunteers = Column(Integer, default=10, nullable=False)  # Макс. количество волонтеров
+    volunteers_count = Column(Integer, default=0, nullable=False)  # Текущее количество волонтеров
+    volunteer_type = Column(String, default="general", nullable=False, index=True)  # Тип волонтерства
+    requirements = Column(Text, nullable=True)  # Требования к волонтерам
+
     category = Column(String, default="general", nullable=False, index=True)
     video_url = Column(String, nullable=True)
-    
+
     # Для SQLite используем Text, для PostgreSQL - JSON
     try:
         image_urls = Column(JSON, nullable=True)
     except:
         image_urls = Column(Text, nullable=True)
-    
+
     creator_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
     creator_name = Column(String, nullable=True)
     creator_avatar = Column(String, nullable=True)
@@ -64,11 +71,12 @@ class ProjectDB(Base):
     moderation_notes = Column(Text, nullable=True)
     likes_count = Column(Integer, default=0, nullable=False)
     comments_count = Column(Integer, default=0, nullable=False)
-    supporters_count = Column(Integer, default=0, nullable=False)
+    # supporters_count заменяется на volunteers_count
+    # supporters_count = Column(Integer, default=0, nullable=False)
     deadline = Column(DateTime, nullable=True, index=True)
     created_at = Column(DateTime, default=func.now(), nullable=False, index=True)
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now(), nullable=False)
-    
+
     # Индексы
     __table_args__ = (
         Index('idx_projects_status_published', 'moderation_status', 'is_published'),
@@ -89,7 +97,8 @@ class CommentDB(Base):
     created_at = Column(DateTime, default=func.now(), nullable=False, index=True)
 
 
-class DonationDB(Base):
+# Удалено для волонтерского проекта
+    # class DonationDB(Base):
     """Модель доната"""
     __tablename__ = "donations"
     
@@ -159,15 +168,34 @@ class MediaDB(Base):
 class FavoriteDB(Base):
     """Модель избранного проекта"""
     __tablename__ = "favorites"
-    
+
     id = Column(String, primary_key=True, default=generate_uuid, index=True)
     user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
     project_id = Column(String, ForeignKey("projects.id"), nullable=False, index=True)
     created_at = Column(DateTime, default=func.now(), nullable=False, index=True)
-    
+
     # Уникальный индекс для предотвращения дубликатов
     __table_args__ = (
         Index('idx_favorites_user_project', 'user_id', 'project_id', unique=True),
+    )
+
+
+class VolunteerParticipationDB(Base):
+    """Модель участия волонтера в проекте"""
+    __tablename__ = "volunteer_participations"
+
+    id = Column(String, primary_key=True, default=generate_uuid, index=True)
+    project_id = Column(String, ForeignKey("projects.id"), nullable=False, index=True)
+    user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
+    user_name = Column(String, nullable=False)  # Имя пользователя на момент присоединения
+    user_avatar = Column(String, nullable=True)  # Аватар на момент присоединения
+    status = Column(String, default="active", nullable=False, index=True)  # active, completed, cancelled
+    joined_at = Column(DateTime, default=func.now(), nullable=False, index=True)
+    completed_at = Column(DateTime, nullable=True)
+
+    # Уникальный индекс для предотвращения дубликатов участия
+    __table_args__ = (
+        Index('idx_volunteer_user_project', 'user_id', 'project_id', unique=True),
     )
 
 

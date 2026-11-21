@@ -28,7 +28,10 @@ class PushNotificationService {
 
     FirebaseMessaging.onBackgroundMessage(firebaseBackgroundHandler);
 
-    await _messaging.requestPermission(
+    final messaging = _messaging;
+    if (messaging == null) return;
+
+    await messaging.requestPermission(
       alert: true,
       announcement: false,
       badge: true,
@@ -38,9 +41,9 @@ class PushNotificationService {
       sound: true,
     );
 
-    _fcmToken = await _messaging.getToken();
+    _fcmToken = await messaging.getToken();
 
-    _messaging.onTokenRefresh.listen((token) {
+    messaging.onTokenRefresh.listen((token) {
       _fcmToken = token;
     });
 
@@ -89,7 +92,8 @@ class PushNotificationService {
   }
 
   Future<void> syncTokenWithBackend(String authToken) async {
-    final token = _fcmToken ?? await _messaging.getToken();
+    final messaging = _messaging;
+    final token = _fcmToken ?? (messaging != null ? await messaging.getToken() : null);
     if (token == null || token.isEmpty) return;
 
     final dio = Dio(BaseOptions(baseUrl: Env.apiBaseUrl));
@@ -101,7 +105,8 @@ class PushNotificationService {
   }
 
   Future<void> unregisterTokenFromBackend(String authToken) async {
-    final token = _fcmToken ?? await _messaging.getToken();
+    final messaging = _messaging;
+    final token = _fcmToken ?? (messaging != null ? await messaging.getToken() : null);
     if (token == null || token.isEmpty) return;
 
     final dio = Dio(BaseOptions(baseUrl: Env.apiBaseUrl));

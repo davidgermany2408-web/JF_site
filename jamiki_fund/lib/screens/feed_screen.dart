@@ -11,13 +11,12 @@ import '../models/project.dart';
 import 'project_detail_screen.dart';
 import 'profile_screen.dart';
 import 'create_project_screen.dart';
-import 'donation_screen.dart';
+import 'volunteer_join_screen.dart';
 import 'comments_screen.dart';
 import '../config/env.dart';
 import '../services/project_service.dart';
 import '../services/video_cache_service.dart';
 import '../widgets/loading_animation.dart';
-import '../utils/currency.dart';
 
 class FeedScreen extends StatefulWidget {
   const FeedScreen({super.key});
@@ -559,15 +558,15 @@ class _ReelItemState extends State<_ReelItem> {
                   ),
                   const SizedBox(height: 20),
 
-                  // Поддержка (донат)
+                  // Волонтерство
                   _buildActionButton(
-                    icon: Icons.attach_money,
-                    count: widget.project.supportersCount,
+                    icon: Icons.volunteer_activism,
+                    count: widget.project.volunteersCount,
                     onTap: () {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => DonationScreen(
+                          builder: (context) => VolunteerJoinScreen(
                             projectId: widget.project.id,
                           ),
                         ),
@@ -655,7 +654,7 @@ class _ReelItemState extends State<_ReelItem> {
                   ),
                   const SizedBox(height: 12),
 
-                  // Прогресс сбора
+                  // Прогресс волонтеров
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
@@ -669,7 +668,7 @@ class _ReelItemState extends State<_ReelItem> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              formatMoney(widget.project.current, widget.project.currencyCode, fractionDigits: 0),
+                              '${widget.project.volunteersCount}',
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 18,
@@ -677,7 +676,7 @@ class _ReelItemState extends State<_ReelItem> {
                               ),
                             ),
                             Text(
-                              'из ${formatMoney(widget.project.goal, widget.project.currencyCode, fractionDigits: 0)}',
+                              'из ${widget.project.maxVolunteers} волонтеров',
                               style: const TextStyle(
                                 color: Colors.white70,
                                 fontSize: 14,
@@ -689,7 +688,9 @@ class _ReelItemState extends State<_ReelItem> {
                         ClipRRect(
                           borderRadius: BorderRadius.circular(4),
                           child: LinearProgressIndicator(
-                            value: widget.project.progress / 100,
+                            value: widget.project.maxVolunteers > 0
+                                ? widget.project.volunteersCount / widget.project.maxVolunteers
+                                : 0,
                             minHeight: 6,
                             backgroundColor: Colors.white24,
                             valueColor: const AlwaysStoppedAnimation<Color>(
@@ -699,7 +700,7 @@ class _ReelItemState extends State<_ReelItem> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${widget.project.progress.toStringAsFixed(1)}% собрано',
+                          '${widget.project.maxVolunteers > 0 ? ((widget.project.volunteersCount / widget.project.maxVolunteers) * 100).toStringAsFixed(1) : 0}% заполнено',
                           style: const TextStyle(
                             color: Colors.white70,
                             fontSize: 12,

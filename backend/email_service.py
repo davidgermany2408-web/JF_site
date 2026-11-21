@@ -205,25 +205,40 @@ class EmailService:
         user_name: str,
         project_title: str,
         project_id: str,
-        project_goal: float,
-        currency_code: str = "USD"
+        project_max_volunteers: int,
+        volunteer_type: str = "general"
     ) -> bool:
-        """Отправить уведомление об одобрении проекта"""
+        """Отправить уведомление об одобрении волонтерского проекта"""
         project_url = f"{self.frontend_url}/projects/{project_id}"
-        
+
+        # Русские названия типов волонтерства
+        volunteer_type_labels = {
+            'general': 'Общее волонтерство',
+            'medical': 'Медицинское',
+            'construction': 'Строительство/Ремонт',
+            'education': 'Образование/Обучение',
+            'environment': 'Экология/Природа',
+            'animal_care': 'Забота о животных',
+            'elderly_care': 'Забота о пожилых',
+            'childcare': 'Работа с детьми',
+            'disaster_relief': 'Помощь при ЧС',
+            'community': 'Общественная работа',
+        }
+        volunteer_type_ru = volunteer_type_labels.get(volunteer_type, volunteer_type)
+
         context = {
             "user_name": user_name,
             "project_title": project_title,
             "project_url": project_url,
-            "project_goal": project_goal,
-            "currency_code": currency_code
+            "project_max_volunteers": project_max_volunteers,
+            "volunteer_type": volunteer_type_ru
         }
-        
+
         try:
             text_content, html_content = self._render_template("project_approved", context)
             return self._send_email(
                 to_email=to_email,
-                subject=f"Ваш проект '{project_title}' одобрен!",
+                subject=f"Ваш волонтерский проект '{project_title}' одобрен!",
                 text_content=text_content,
                 html_content=html_content
             )

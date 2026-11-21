@@ -7,9 +7,8 @@ import '../providers/comment_provider.dart';
 import '../providers/favorite_provider.dart';
 import '../models/project.dart';
 import '../config/env.dart';
-import 'donation_screen.dart';
 import 'comments_screen.dart';
-import '../utils/currency.dart';
+import 'volunteer_join_screen.dart';
 
 class ProjectDetailScreen extends StatefulWidget {
   final String projectId;
@@ -65,7 +64,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                         style: const TextStyle(fontSize: 16),
                       ),
                       const SizedBox(height: 24),
-                      _ProgressCard(project: project),
+                      _VolunteerProgressCard(project: project),
                       const SizedBox(height: 24),
                       Row(
                         children: [
@@ -86,8 +85,8 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                           Expanded(
                             child: _StatCard(
                               icon: Icons.people,
-                              value: '${project.supportersCount}',
-                              label: 'Поддержали',
+                              value: '${project.volunteersCount}',
+                              label: 'Волонтеров',
                             ),
                           ),
                         ],
@@ -102,9 +101,9 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                             top: false,
                             child: Padding(
                               padding: EdgeInsets.only(
-                                bottom: MediaQuery.of(context).padding.bottom > 0 
-                                    ? MediaQuery.of(context).padding.bottom 
-                                    : 16,
+                                bottom: MediaQuery.of(context).padding.bottom > 0
+                                        ? MediaQuery.of(context).padding.bottom
+                                        : 16,
                               ),
                               child: Row(
                                 children: [
@@ -137,19 +136,20 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                         Navigator.push(
                                           context,
                                           MaterialPageRoute(
-                                            builder: (context) => DonationScreen(
+                                            builder: (context) => VolunteerJoinScreen(
                                               projectId: project.id,
                                             ),
                                           ),
                                         );
                                       },
-                                      icon: const Icon(Icons.favorite),
+                                      icon: const Icon(Icons.volunteer_activism),
                                       label: FittedBox(
                                         fit: BoxFit.scaleDown,
-                                        child: const Text('Поддержать'),
+                                        child: const Text('Присоединиться'),
                                       ),
                                       style: ElevatedButton.styleFrom(
                                         padding: const EdgeInsets.symmetric(vertical: 12),
+                                        backgroundColor: Colors.green,
                                       ),
                                     ),
                                   ),
@@ -193,7 +193,7 @@ class _ProjectAppBarState extends State<_ProjectAppBar> {
   Future<void> _checkFavorite() async {
     final authProvider = context.read<AuthProvider>();
     final favoriteProvider = context.read<FavoriteProvider>();
-    
+
     if (authProvider.isAuthenticated && authProvider.token != null) {
       if (favoriteProvider.isFavorite(widget.project.id)) {
         setState(() {
@@ -219,7 +219,7 @@ class _ProjectAppBarState extends State<_ProjectAppBar> {
   Future<void> _toggleFavorite() async {
     final authProvider = context.read<AuthProvider>();
     final favoriteProvider = context.read<FavoriteProvider>();
-    
+
     if (!authProvider.isAuthenticated || authProvider.token == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Необходима авторизация')),
@@ -239,7 +239,7 @@ class _ProjectAppBarState extends State<_ProjectAppBar> {
       setState(() {
         _isFavorite = isFavorite;
       });
-      
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(isFavorite ? 'Добавлено в избранное' : 'Удалено из избранного'),
@@ -305,10 +305,10 @@ class _ProjectAppBarState extends State<_ProjectAppBar> {
   }
 }
 
-class _ProgressCard extends StatelessWidget {
+class _VolunteerProgressCard extends StatelessWidget {
   final Project project;
 
-  const _ProgressCard({required this.project});
+  const _VolunteerProgressCard({required this.project});
 
   @override
   Widget build(BuildContext context) {
@@ -322,26 +322,26 @@ class _ProgressCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Собрано: ${formatMoney(project.current, project.currencyCode, fractionDigits: 0)}',
+                  'Волонтеров: ${project.volunteersCount} / ${project.maxVolunteers}',
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 Text(
-                  'Цель: ${formatMoney(project.goal, project.currencyCode, fractionDigits: 0)}',
+                  '${project.volunteersProgress.toStringAsFixed(1)}%',
                   style: TextStyle(fontSize: 16, color: Colors.grey[600]),
                 ),
               ],
             ),
             const SizedBox(height: 16),
             LinearProgressIndicator(
-              value: project.progress / 100,
+              value: project.volunteersProgress / 100,
               minHeight: 12,
             ),
             const SizedBox(height: 8),
             Text(
-              '${project.progress.toStringAsFixed(1)}%',
+              'Заполнено: ${project.volunteersProgress.toStringAsFixed(1)}%',
               style: const TextStyle(fontSize: 16),
             ),
           ],

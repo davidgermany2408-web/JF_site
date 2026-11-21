@@ -19,12 +19,12 @@ from config import ALLOWED_ORIGINS, ENVIRONMENT, FRONTEND_URL, SENTRY_DSN, SENTR
 from database import get_db, init_db, check_db_connection
 from middleware import global_exception_handler, validation_exception_handler, http_exception_handler
 from monitoring import MetricsMiddleware, get_metrics
-from models_db import ProjectDB, UserDB, CommentDB, DonationDB, LikeDB, SessionDB, MediaDB, FavoriteDB, DeviceTokenDB  # Импорт всех моделей для регистрации в Base.metadata
+from models_db import ProjectDB, UserDB, CommentDB, LikeDB, SessionDB, MediaDB, FavoriteDB, DeviceTokenDB, VolunteerParticipationDB  # Импорт всех моделей для регистрации в Base.metadata
 from schemas import (
     UserRegister, UserLogin, UserResponse, UserUpdate,
     ProjectCreate, ProjectResponse, ProjectModerate, ProjectPublish, ProjectUpdate,
     CommentCreate, CommentResponse,
-    DonationCreate, DonationResponse,
+    # DonationCreate, DonationResponse,  # Закомментировано - переход на волонтерскую платформу
     SessionResponse,
     ForgotPasswordRequest, ResetPasswordRequest, DeviceTokenRequest
 )
@@ -963,8 +963,8 @@ async def moderate_project(
                     user_name=creator.name,
                     project_title=project.title,
                     project_id=str(project.id),
-                    project_goal=project.goal,
-                    currency_code=getattr(project, "currency_code", "USD")
+                    project_max_volunteers=project.max_volunteers,
+                    volunteer_type=project.volunteer_type
                 )
         except Exception as e:
             logger.warning(f"Failed to send project approved email: {e}")
@@ -1142,12 +1142,109 @@ async def get_favorites(token: str = Query(...), db: Session = Depends(get_db)):
     session = DatabaseService.get_session(db, token)
     if not session:
         raise HTTPException(status_code=401, detail="Invalid token")
-    
+
     projects = DatabaseService.get_favorite_projects(db, session.user_id)
     return [ProjectResponse.from_orm(p) for p in projects]
 
 
-# ==================== Донаты ====================
+# ==================== Волонтерское участие ====================
+
+@app.post("/api/v1/projects/{project_id}/join")
+async def join_project(project_id: str, user_id: str = Query(...), db: Session = Depends(get_db)):
+    """Присоединиться к проекту как волонтер"""
+    project = DatabaseService.get_project_by_id(db, project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    if not project.is_published:
+        raise HTTPException(status_code=400, detail="Project is not published")
+
+    try:
+        participation = DatabaseService.join_project(db, project_id, user_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    # Инвалидация кэша проекта
+    cache_service = await get_cache_service()
+    await cache_service.delete(f"project:{project_id}")
+    await cache_service.delete_pattern("projects:list:*")
+
+    # Push notification to project creator
+    if project.creator_id != user_id:
+        volunteer = DatabaseService.get_user_by_id(db, user_id)
+        volunteer_name = volunteer.name if volunteer else "Волонтер"
+        _send_push_to_user(
+            db=db,
+            user_id=project.creator_id,
+            title="Новый волонтер",
+            body=f"{volunteer_name} присоединился к проекту \"{project.title}\".",
+            data={
+                "type": "new_volunteer",
+                "project_id": str(project_id),
+                "participation_id": str(participation.id),
+            },
+        )
+
+    # WebSocket уведомление
+    await broadcast_message({
+        "type": "new_volunteer",
+        "project_id": project_id,
+        "participation_id": participation.id,
+    })
+
+    return {"status": "joined", "message": "Successfully joined the project"}
+
+
+@app.delete("/api/v1/projects/{project_id}/join")
+async def leave_project(project_id: str, user_id: str = Query(...), db: Session = Depends(get_db)):
+    """Покинуть проект (отменить участие волонтера)"""
+    project = DatabaseService.get_project_by_id(db, project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    try:
+        DatabaseService.leave_project(db, project_id, user_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    # Инвалидация кэша проекта
+    cache_service = await get_cache_service()
+    await cache_service.delete(f"project:{project_id}")
+    await cache_service.delete_pattern("projects:list:*")
+
+    # WebSocket уведомление
+    await broadcast_message({
+        "type": "volunteer_left",
+        "project_id": project_id,
+        "user_id": user_id,
+    })
+
+    return {"status": "left", "message": "Successfully left the project"}
+
+
+@app.get("/api/v1/projects/{project_id}/volunteer/{user_id}")
+async def check_volunteer(project_id: str, user_id: str, db: Session = Depends(get_db)):
+    """Проверить, является ли пользователь волонтером проекта"""
+    project = DatabaseService.get_project_by_id(db, project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    is_volunteer = DatabaseService.is_volunteer(db, project_id, user_id)
+    return {"is_volunteer": is_volunteer}
+
+
+@app.get("/api/v1/projects/{project_id}/volunteers", response_model=List[dict])
+async def get_project_volunteers(project_id: str, db: Session = Depends(get_db)):
+    """Получить список волонтеров проекта"""
+    project = DatabaseService.get_project_by_id(db, project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    volunteers = DatabaseService.get_project_volunteers(db, project_id)
+    return volunteers
+
+
+# ==================== Уведомления и FCM ====================
 
 @app.post("/api/v1/notifications/device-token")
 async def register_device_token(
@@ -1200,53 +1297,53 @@ async def send_test_push(
     result = send_push_to_tokens(tokens=tokens, title=title, body=body)
     return {"status": "ok", "devices": len(tokens), "result": result}
 
-@app.post("/api/v1/projects/{project_id}/support", response_model=DonationResponse)
-async def support_project(project_id: str, donation_data: DonationCreate, db: Session = Depends(get_db)):
-    """Поддержать проект (сделать донат)"""
-    project = DatabaseService.get_project_by_id(db, project_id)
-    if not project:
-        raise HTTPException(status_code=404, detail="Project not found")
-
-    donation_dict = donation_data.dict()
-    donation_dict["project_id"] = project_id
-    donation_dict["status"] = "succeeded"
-    # Валюта доната всегда равна валюте проекта (донор донатит в валюте проекта)
-    donation_dict["currency_code"] = getattr(project, "currency_code", "USD")
-    
-    donation = DatabaseService.create_donation(db, donation_dict)
-
-    # Push project creator about a new donation
-    if project.creator_id != donation.user_id:
-        donor = DatabaseService.get_user_by_id(db, donation.user_id)
-        donor_name = donor.name if donor else "Пользователь"
-        amount = f"{donation.amount:.0f} {getattr(project, 'currency_code', 'USD')}"
-        _send_push_to_user(
-            db=db,
-            user_id=project.creator_id,
-            title="Новый донат",
-            body=f"{donor_name} поддержал ваш проект на {amount}.",
-            data={
-                "type": "new_donation",
-                "project_id": str(project_id),
-                "donation_id": str(donation.id),
-                "amount": str(donation.amount),
-            },
-        )
-    
-    # Инвалидация кэша проекта
-    cache_service = await get_cache_service()
-    await cache_service.delete(f"project:{project_id}")
-    await cache_service.delete_pattern("projects:list:*")
-    
-    # WebSocket уведомление
-    await broadcast_message({
-        "type": "new_donation",
-            "project_id": project_id,
-        "donation_id": donation.id,
-        "amount": donation.amount
-    })
-    
-    return DonationResponse.from_orm(donation)
+# @app.post("/api/v1/projects/{project_id}/support", response_model=DonationResponse)
+# async def support_project(project_id: str, donation_data: DonationCreate, db: Session = Depends(get_db)):
+#     """Поддержать проект (сделать донат) - ЗАКОММЕНТИРОВАНО: переход на волонтерскую платформу"""
+#     project = DatabaseService.get_project_by_id(db, project_id)
+#     if not project:
+#         raise HTTPException(status_code=404, detail="Project not found")
+#
+#     donation_dict = donation_data.dict()
+#     donation_dict["project_id"] = project_id
+#     donation_dict["status"] = "succeeded"
+#     # Валюта доната всегда равна валюте проекта (донор донатит в валюте проекта)
+#     donation_dict["currency_code"] = getattr(project, "currency_code", "USD")
+#
+#     donation = DatabaseService.create_donation(db, donation_dict)
+#
+#     # Push project creator about a new donation
+#     if project.creator_id != donation.user_id:
+#         donor = DatabaseService.get_user_by_id(db, donation.user_id)
+#         donor_name = donor.name if donor else "Пользователь"
+#         amount = f"{donation.amount:.0f} {getattr(project, 'currency_code', 'USD')}"
+#         _send_push_to_user(
+#             db=db,
+#             user_id=project.creator_id,
+#             title="Новый донат",
+#             body=f"{donor_name} поддержал ваш проект на {amount}.",
+#             data={
+#                 "type": "new_donation",
+#                 "project_id": str(project_id),
+#                 "donation_id": str(donation.id),
+#                 "amount": str(donation.amount),
+#             },
+#         )
+#
+#     # Инвалидация кэша проекта
+#     cache_service = await get_cache_service()
+#     await cache_service.delete(f"project:{project_id}")
+#     await cache_service.delete_pattern("projects:list:*")
+#
+#     # WebSocket уведомление
+#     await broadcast_message({
+#         "type": "new_donation",
+#             "project_id": project_id,
+#         "donation_id": donation.id,
+#         "amount": donation.amount
+#     })
+#
+#     return DonationResponse.from_orm(donation)
 
 
 # ==================== Загрузка файлов ====================

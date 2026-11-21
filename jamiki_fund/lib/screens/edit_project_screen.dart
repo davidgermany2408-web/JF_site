@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import '../models/project.dart';
 import '../providers/auth_provider.dart';
 import '../providers/project_provider.dart';
-import '../utils/currency.dart';
 
 class EditProjectScreen extends StatefulWidget {
   final Project project;
@@ -18,9 +17,10 @@ class _EditProjectScreenState extends State<EditProjectScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _titleController;
   late final TextEditingController _descriptionController;
-  late final TextEditingController _goalController;
+  late final TextEditingController _maxVolunteersController;
   String _category = 'general';
-  String _currencyCode = 'USD';
+  String _volunteerType = 'general';
+  late final TextEditingController _requirementsController;
   DateTime? _deadline;
   bool _isSaving = false;
 
@@ -46,13 +46,17 @@ class _EditProjectScreenState extends State<EditProjectScreen> {
     'environment': 'Экология',
   };
 
-  final Map<String, String> _currencyLabels = const {
-    'USD': 'USD (\$)',
-    'EUR': 'EUR (€)',
-    'RUB': 'RUB (₽)',
-    'UZS': 'UZS (сум)',
-    'KZT': 'KZT (₸)',
-    'GBP': 'GBP (£)',
+  final Map<String, String> _volunteerTypeLabels = const {
+    'general': 'Общее волонтерство',
+    'medical': 'Медицинское',
+    'construction': 'Строительство/Ремонт',
+    'education': 'Образование/Обучение',
+    'environment': 'Экология/Природа',
+    'animal_care': 'Забота о животных',
+    'elderly_care': 'Забота о пожилых',
+    'childcare': 'Работа с детьми',
+    'disaster_relief': 'Помощь при ЧС',
+    'community': 'Общественная работа',
   };
 
   @override
@@ -60,9 +64,10 @@ class _EditProjectScreenState extends State<EditProjectScreen> {
     super.initState();
     _titleController = TextEditingController(text: widget.project.title);
     _descriptionController = TextEditingController(text: widget.project.description);
-    _goalController = TextEditingController(text: widget.project.goal.toStringAsFixed(0));
+    _maxVolunteersController = TextEditingController(text: widget.project.maxVolunteers.toString());
     _category = widget.project.category;
-    _currencyCode = widget.project.currencyCode;
+    _volunteerType = widget.project.volunteerType;
+    _requirementsController = TextEditingController(text: widget.project.requirements ?? '');
     _deadline = widget.project.deadline;
   }
 
@@ -70,11 +75,12 @@ class _EditProjectScreenState extends State<EditProjectScreen> {
   void dispose() {
     _titleController.dispose();
     _descriptionController.dispose();
-    _goalController.dispose();
+    _maxVolunteersController.dispose();
+    _requirementsController.dispose();
     super.dispose();
   }
 
-  bool get _hasDonations => widget.project.current > 0 || widget.project.supportersCount > 0;
+  bool get _hasVolunteers => widget.project.volunteersCount > 0;
 
   Future<void> _selectDeadline() async {
     final now = DateTime.now();
@@ -84,7 +90,7 @@ class _EditProjectScreenState extends State<EditProjectScreen> {
       initialDate: initial.isBefore(now) ? now : initial,
       firstDate: now,
       lastDate: now.add(const Duration(days: 365 * 3)),
-      helpText: 'Выберите дату окончания сбора средств',
+      helpText: 'Выберите дату окончания набора волонтеров',
     );
     if (picked == null) return;
 
@@ -145,10 +151,10 @@ class _EditProjectScreenState extends State<EditProjectScreen> {
     final ok = await _confirmRemoderationIfNeeded();
     if (!ok) return;
 
-    final goal = double.tryParse(_goalController.text.replaceAll(',', '.'));
-    if (goal == null || goal <= 0) {
+    final maxVolunteers = int.tryParse(_maxVolunteersController.text);
+    if (maxVolunteers == null || maxVolunteers <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Введите корректную сумму цели')),
+        const SnackBar(content: Text('Введите корректное количество волонтеров')),
       );
       return;
     }
@@ -157,19 +163,21 @@ class _EditProjectScreenState extends State<EditProjectScreen> {
 
     final newTitle = _titleController.text.trim();
     final newDesc = _descriptionController.text.trim();
+    final newRequirements = _requirementsController.text.trim();
 
     if (newTitle != widget.project.title) patch['title'] = newTitle;
     if (newDesc != widget.project.description) patch['description'] = newDesc;
     if (_category != widget.project.category) patch['category'] = _category;
+    if (_volunteerType != widget.project.volunteerType) patch['volunteer_type'] = _volunteerType;
+    if (newRequirements != (widget.project.requirements ?? '')) patch['requirements'] = newRequirements;
 
     if (_deadline?.toIso8601String() != widget.project.deadline?.toIso8601String()) {
       patch['deadline'] = _deadline?.toIso8601String();
     }
 
-    // Эти поля backend запрещает менять после донатов — в UI тоже блокируем
-    if (!_hasDonations) {
-      if (goal != widget.project.goal) patch['goal'] = goal;
-      if (_currencyCode != widget.project.currencyCode) patch['currency_code'] = _currencyCode;
+    // max_volunteers нельзя менять если уже есть волонтеры
+    if (!_hasVolunteers) {
+      if (maxVolunteers != widget.project.maxVolunteers) patch['max_volunteers'] = maxVolunteers;
     }
 
     if (patch.isEmpty) {
@@ -199,9 +207,7 @@ class _EditProjectScreenState extends State<EditProjectScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final symbol = currencySymbol(_currencyCode);
-    final goalLocked = _hasDonations;
-    final currencyLocked = _hasDonations;
+    final maxVolunteersLocked = _hasVolunteers;
 
     return Scaffold(
       appBar: AppBar(
@@ -215,7 +221,7 @@ class _EditProjectScreenState extends State<EditProjectScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_hasDonations)
+                if (_hasVolunteers)
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
@@ -224,8 +230,8 @@ class _EditProjectScreenState extends State<EditProjectScreen> {
                       border: Border.all(color: Colors.orange[200]!),
                     ),
                     child: Text(
-                      'У проекта уже есть донаты: цель и валюта заблокированы.\n'
-                      'Собрано: ${formatMoney(widget.project.current, widget.project.currencyCode, fractionDigits: 0)}',
+                      'У проекта уже есть волонтеры: максимальное количество заблокировано.\n'
+                      'Текущие волонтеры: ${widget.project.volunteersCount}',
                       style: TextStyle(color: Colors.orange[900]),
                     ),
                   ),
@@ -259,34 +265,44 @@ class _EditProjectScreenState extends State<EditProjectScreen> {
                   },
                 ),
                 const SizedBox(height: 12),
+                TextFormField(
+                  controller: _maxVolunteersController,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: 'Максимальное количество волонтеров',
+                    border: const OutlineInputBorder(),
+                    helperText: maxVolunteersLocked ? 'Нельзя менять после присоединения волонтеров' : null,
+                  ),
+                  enabled: !maxVolunteersLocked,
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) return 'Введите количество';
+                    final n = int.tryParse(value);
+                    if (n == null || n <= 0) return 'Введите корректное число';
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  value: _currencyCode,
+                  value: _volunteerType,
                   decoration: const InputDecoration(
-                    labelText: 'Валюта проекта',
+                    labelText: 'Тип волонтерства',
                     border: OutlineInputBorder(),
                   ),
-                  items: _currencyLabels.entries
+                  items: _volunteerTypeLabels.entries
                       .map((e) => DropdownMenuItem<String>(value: e.key, child: Text(e.value)))
                       .toList(),
-                  onChanged: currencyLocked ? null : (v) => setState(() => _currencyCode = v ?? _currencyCode),
+                  onChanged: (v) => setState(() => _volunteerType = v ?? _volunteerType),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
-                  controller: _goalController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(
-                    labelText: 'Цель сбора',
-                    border: const OutlineInputBorder(),
-                    suffixText: symbol,
-                    helperText: goalLocked ? 'Цель нельзя менять после донатов' : null,
+                  controller: _requirementsController,
+                  decoration: const InputDecoration(
+                    labelText: 'Требования к волонтерам (необязательно)',
+                    border: OutlineInputBorder(),
+                    helperText: 'Навыки, опыт, возраст и т.д.',
                   ),
-                  enabled: !goalLocked,
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) return 'Введите сумму цели';
-                    final n = double.tryParse(value.replaceAll(',', '.'));
-                    if (n == null || n <= 0) return 'Введите корректную сумму';
-                    return null;
-                  },
+                  maxLines: 4,
+                  maxLength: 1000,
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
@@ -305,7 +321,7 @@ class _EditProjectScreenState extends State<EditProjectScreen> {
                   onTap: _selectDeadline,
                   child: InputDecorator(
                     decoration: const InputDecoration(
-                      labelText: 'Дата окончания',
+                      labelText: 'Дата окончания набора',
                       border: OutlineInputBorder(),
                       suffixIcon: Icon(Icons.calendar_today),
                     ),
@@ -341,4 +357,3 @@ class _EditProjectScreenState extends State<EditProjectScreen> {
     );
   }
 }
-

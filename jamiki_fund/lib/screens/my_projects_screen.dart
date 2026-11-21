@@ -8,7 +8,6 @@ import '../widgets/loading_animation.dart';
 import 'project_detail_screen.dart';
 import 'create_project_screen.dart';
 import 'edit_project_screen.dart';
-import '../utils/currency.dart';
 
 class MyProjectsScreen extends StatefulWidget {
   const MyProjectsScreen({super.key});
@@ -169,6 +168,12 @@ class _MyProjectCard extends StatelessWidget {
     }
   }
 
+  // Вычисляем прогресс волонтеров
+  double get _volunteerProgress {
+    if (project.maxVolunteers <= 0) return 0.0;
+    return (project.volunteersCount / project.maxVolunteers * 100).clamp(0.0, 100.0);
+  }
+
   @override
   Widget build(BuildContext context) {
     final authProvider = context.read<AuthProvider>();
@@ -326,7 +331,7 @@ class _MyProjectCard extends StatelessWidget {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
                     child: LinearProgressIndicator(
-                      value: project.progress / 100,
+                      value: _volunteerProgress / 100,
                       minHeight: 8,
                       backgroundColor: Colors.grey[200],
                       valueColor: AlwaysStoppedAnimation<Color>(_getStatusColor()),
@@ -337,14 +342,14 @@ class _MyProjectCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        '${formatMoney(project.current, project.currencyCode, fractionDigits: 0)} из ${formatMoney(project.goal, project.currencyCode, fractionDigits: 0)}',
+                        '${project.volunteersCount} из ${project.maxVolunteers} волонтеров',
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       Text(
-                        '${project.progress.toStringAsFixed(0)}%',
+                        '${_volunteerProgress.toStringAsFixed(0)}%',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
@@ -366,7 +371,7 @@ class _MyProjectCard extends StatelessWidget {
                       const SizedBox(width: 20),
                       Icon(Icons.people, size: 18, color: Colors.grey[600]),
                       const SizedBox(width: 6),
-                      Text('${project.supportersCount}'),
+                      Text('${project.volunteersCount}'),
                     ],
                   ),
                   // Показываем причину отклонения, если проект отклонен

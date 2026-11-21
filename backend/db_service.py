@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func, and_, or_
 from typing import List, Optional
 from datetime import datetime
-from models_db import UserDB, ProjectDB, CommentDB, DonationDB, LikeDB, SessionDB, FavoriteDB, DeviceTokenDB
+from models_db import UserDB, ProjectDB, CommentDB, LikeDB, SessionDB, FavoriteDB, DeviceTokenDB
 import logging
 
 logger = logging.getLogger(__name__)
@@ -104,14 +104,8 @@ class DatabaseService:
                 CommentDB.project_id == project_id,
                 CommentDB.is_deleted == False
             ).count()
-            # Обновить количество донатов и сумму
-            donations = db.query(DonationDB).filter(
-                DonationDB.project_id == project_id,
-                DonationDB.status == "succeeded",
-                DonationDB.currency_code == getattr(project, "currency_code", "USD"),
-            ).all()
-            project.supporters_count = len(donations)
-            project.current = sum(d.amount for d in donations)
+            # Для волонтерского проекта supporters_count заменяется на volunteers_count
+            # volunteers_count обновляется через методы участия в проекте
             db.commit()
     
     @staticmethod
@@ -132,7 +126,7 @@ class DatabaseService:
         # Обновить статистику проекта
         DatabaseService.update_project_stats(db, comment.project_id)
         return comment
-    
+
     @staticmethod
     def toggle_like(db: Session, project_id: str, user_id: str) -> bool:
         """Переключить лайк (вернуть True если добавлен, False если удален)"""
@@ -140,7 +134,7 @@ class DatabaseService:
             LikeDB.project_id == project_id,
             LikeDB.user_id == user_id
         ).first()
-        
+
         if like:
             db.delete(like)
             db.commit()
@@ -152,18 +146,102 @@ class DatabaseService:
             db.commit()
             DatabaseService.update_project_stats(db, project_id)
             return True
-    
+
+    # === Методы для волонтерского участия ===
+
     @staticmethod
-    def create_donation(db: Session, donation_data: dict) -> DonationDB:
-        """Создать донат"""
-        donation = DonationDB(**donation_data)
-        db.add(donation)
+    def join_project(db: Session, project_id: str, user_id: str, user_name: str, user_avatar: Optional[str] = None) -> bool:
+        """Присоединиться к проекту как волонтер (вернуть True если успешно, False если уже участвует)"""
+        from models_db import VolunteerParticipationDB
+
+        project = db.query(ProjectDB).filter(ProjectDB.id == project_id).first()
+        if not project:
+            raise ValueError("Project not found")
+
+        # Проверяем, не участвует ли уже
+        existing = db.query(VolunteerParticipationDB).filter(
+            VolunteerParticipationDB.project_id == project_id,
+            VolunteerParticipationDB.user_id == user_id
+        ).first()
+
+        if existing:
+            return False  # Уже участвует
+
+        # Проверяем лимит волонтеров
+        if project.volunteers_count >= project.max_volunteers:
+            raise ValueError("Project has reached maximum volunteers")
+
+        # Создаем участие
+        participation = VolunteerParticipationDB(
+            project_id=project_id,
+            user_id=user_id,
+            user_name=user_name,
+            user_avatar=user_avatar,
+            status="active"
+        )
+        db.add(participation)
+
+        # Увеличиваем счетчик волонтеров
+        project.volunteers_count += 1
         db.commit()
-        db.refresh(donation)
-        # Обновить статистику проекта
-        DatabaseService.update_project_stats(db, donation.project_id)
-        return donation
-    
+        db.refresh(participation)
+        return True
+
+    @staticmethod
+    def leave_project(db: Session, project_id: str, user_id: str) -> bool:
+        """Покинуть проект (вернуть True если успешно, False если не участвовал)"""
+        from models_db import VolunteerParticipationDB
+
+        participation = db.query(VolunteerParticipationDB).filter(
+            VolunteerParticipationDB.project_id == project_id,
+            VolunteerParticipationDB.user_id == user_id
+        ).first()
+
+        if not participation:
+            return False  # Не участвовал
+
+        db.delete(participation)
+
+        # Уменьшаем счетчик волонтеров
+        project = db.query(ProjectDB).filter(ProjectDB.id == project_id).first()
+        if project and project.volunteers_count > 0:
+            project.volunteers_count -= 1
+
+        db.commit()
+        return True
+
+    @staticmethod
+    def is_volunteer(db: Session, project_id: str, user_id: str) -> bool:
+        """Проверить, участвует ли пользователь в проекте"""
+        from models_db import VolunteerParticipationDB
+
+        participation = db.query(VolunteerParticipationDB).filter(
+            VolunteerParticipationDB.project_id == project_id,
+            VolunteerParticipationDB.user_id == user_id,
+            VolunteerParticipationDB.status == "active"
+        ).first()
+        return participation is not None
+
+    @staticmethod
+    def get_project_volunteers(db: Session, project_id: str) -> List[VolunteerParticipationDB]:
+        """Получить список волонтеров проекта"""
+        from models_db import VolunteerParticipationDB
+
+        return db.query(VolunteerParticipationDB).filter(
+            VolunteerParticipationDB.project_id == project_id,
+            VolunteerParticipationDB.status == "active"
+        ).order_by(VolunteerParticipationDB.joined_at.asc()).all()
+
+    @staticmethod
+    def get_user_volunteer_projects(db: Session, user_id: str) -> List[VolunteerParticipationDB]:
+        """Получить проекты, в которых участвует пользователь"""
+        from models_db import VolunteerParticipationDB
+
+        return db.query(VolunteerParticipationDB).filter(
+            VolunteerParticipationDB.user_id == user_id,
+            VolunteerParticipationDB.status == "active"
+        ).order_by(VolunteerParticipationDB.joined_at.desc()).all()
+
     @staticmethod
     def get_session(db: Session, token: str, update_activity: bool = False) -> Optional[SessionDB]:
         """Получить сессию по токену"""

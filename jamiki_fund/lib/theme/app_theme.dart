@@ -263,7 +263,7 @@ class AppTheme {
   
   // Вспомогательный метод для создания градиентной кнопки
   static Widget gradientButton({
-    required VoidCallback onPressed,
+    required void Function()? onPressed,
     required Widget child,
     Gradient? gradient,
   }) {

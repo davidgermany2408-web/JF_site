@@ -6,7 +6,6 @@ import '../providers/auth_provider.dart';
 import '../providers/project_provider.dart';
 import '../services/project_service.dart';
 import '../theme/app_theme.dart';
-import '../utils/currency.dart';
 
 class CreateProjectScreen extends StatefulWidget {
   const CreateProjectScreen({super.key});
@@ -19,9 +18,10 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
-  final _goalController = TextEditingController();
+  final _maxVolunteersController = TextEditingController();
+  final _requirementsController = TextEditingController();
   String _category = 'general';
-  String _currencyCode = 'USD';
+  String _volunteerType = 'general';
   bool _isLoading = false;
   DateTime? _selectedDeadline;
   File? _selectedVideo;
@@ -50,20 +50,38 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
     'environment': 'Экология',
   };
 
-  final Map<String, String> _currencyLabels = const {
-    'USD': 'USD (\$)',
-    'EUR': 'EUR (€)',
-    'RUB': 'RUB (₽)',
-    'UZS': 'UZS (сум)',
-    'KZT': 'KZT (₸)',
-    'GBP': 'GBP (£)',
+  final List<String> _volunteerTypes = [
+    'general',
+    'medical',
+    'construction',
+    'education',
+    'environment',
+    'animal_care',
+    'elderly_care',
+    'childcare',
+    'disaster_relief',
+    'community',
+  ];
+
+  final Map<String, String> _volunteerTypeLabels = {
+    'general': 'Общее волонтерство',
+    'medical': 'Медицинское',
+    'construction': 'Строительство/Ремонт',
+    'education': 'Образование/Обучение',
+    'environment': 'Экология/Природа',
+    'animal_care': 'Забота о животных',
+    'elderly_care': 'Забота о пожилых',
+    'childcare': 'Работа с детьми',
+    'disaster_relief': 'Помощь при ЧС',
+    'community': 'Общественная работа',
   };
 
   @override
   void dispose() {
     _titleController.dispose();
     _descriptionController.dispose();
-    _goalController.dispose();
+    _maxVolunteersController.dispose();
+    _requirementsController.dispose();
     super.dispose();
   }
 
@@ -118,7 +136,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
       initialDate: DateTime.now().add(const Duration(days: 30)),
       firstDate: DateTime.now(),
       lastDate: DateTime.now().add(const Duration(days: 365)),
-      helpText: 'Выберите дату окончания сбора средств',
+      helpText: 'Выберите дату окончания набора волонтеров',
     );
 
     if (picked != null) {
@@ -165,9 +183,9 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final goal = double.tryParse(_goalController.text);
-      if (goal == null || goal <= 0) {
-        throw Exception('Введите корректную сумму цели');
+      final maxVolunteers = int.tryParse(_maxVolunteersController.text);
+      if (maxVolunteers == null || maxVolunteers <= 0) {
+        throw Exception('Введите корректное количество волонтеров');
       }
 
       // Загружаем изображения
@@ -188,8 +206,11 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
       final projectData = {
         'title': _titleController.text.trim(),
         'description': _descriptionController.text.trim(),
-        'goal': goal,
-        'currency_code': _currencyCode,
+        'max_volunteers': maxVolunteers,
+        'volunteer_type': _volunteerType,
+        'requirements': _requirementsController.text.trim().isNotEmpty
+            ? _requirementsController.text.trim()
+            : null,
         'category': _category,
         'creator_id': authProvider.user!.id,
         'creator_name': authProvider.user!.name,
@@ -208,8 +229,9 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
                 // Очищаем форму вместо перенаправления
                 _titleController.clear();
                 _descriptionController.clear();
-                _goalController.clear();
-                _currencyCode = 'USD';
+                _maxVolunteersController.clear();
+                _requirementsController.clear();
+                _volunteerType = 'general';
                 _selectedDeadline = null;
                 _selectedVideo = null;
                 _selectedImages.clear();
@@ -232,7 +254,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Создать проект'),
+        title: const Text('Создать волонтерский проект'),
         automaticallyImplyLeading: false, // Убираем кнопку назад
       ),
       body: SafeArea(
@@ -285,46 +307,47 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
-                value: _currencyCode,
+                value: _volunteerType,
                 decoration: const InputDecoration(
-                  labelText: 'Валюта проекта',
+                  labelText: 'Тип волонтерства',
                   border: OutlineInputBorder(),
-                  helperText: 'Донаты принимаются в валюте проекта',
+                  helperText: 'Выберите категорию волонтерской работы',
                 ),
-                items: _currencyLabels.entries
-                    .map((e) => DropdownMenuItem<String>(
-                          value: e.key,
-                          child: Text(e.value),
-                        ))
-                    .toList(),
+                items: _volunteerTypes.map((type) {
+                  return DropdownMenuItem(
+                    value: type,
+                    child: Text(_volunteerTypeLabels[type] ?? type),
+                  );
+                }).toList(),
                 onChanged: (value) {
-                  if (value == null) return;
-                  setState(() => _currencyCode = value);
+                  if (value != null) {
+                    setState(() => _volunteerType = value);
+                  }
                 },
               ),
               const SizedBox(height: 16),
               TextFormField(
-                controller: _goalController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(
-                  labelText: 'Целевая сумма',
+                controller: _maxVolunteersController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Максимальное количество волонтеров',
                   border: OutlineInputBorder(),
-                  suffixText: currencySymbol(_currencyCode),
-                  helperText: 'Минимум: 100, Максимум: 10,000,000',
+                  suffixText: 'чел.',
+                  helperText: 'Минимум: 1, Максимум: 1000',
                 ),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return 'Введите сумму';
+                    return 'Введите количество волонтеров';
                   }
-                  final amount = double.tryParse(value.replaceAll(',', '.'));
-                  if (amount == null || amount <= 0) {
-                    return 'Введите корректную сумму';
+                  final count = int.tryParse(value);
+                  if (count == null || count <= 0) {
+                    return 'Введите корректное число';
                   }
-                  if (amount < 100) {
-                    return 'Минимальная сумма: 100';
+                  if (count < 1) {
+                    return 'Минимум 1 волонтер';
                   }
-                  if (amount > 10000000) {
-                    return 'Максимальная сумма: 10,000,000';
+                  if (count > 1000) {
+                    return 'Максимум 1000 волонтеров';
                   }
                   return null;
                 },
@@ -333,7 +356,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
               DropdownButtonFormField<String>(
                 value: _category,
                 decoration: const InputDecoration(
-                  labelText: 'Категория',
+                  labelText: 'Категория проекта',
                   border: OutlineInputBorder(),
                 ),
                 items: _categories.map((category) {
@@ -349,12 +372,25 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
                 },
               ),
               const SizedBox(height: 16),
-              // Дата окончания сбора
+              // Требования к волонтерам
+              TextFormField(
+                controller: _requirementsController,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: 'Требования к волонтерам (необязательно)',
+                  border: const OutlineInputBorder(),
+                  helperText: 'Навыки, опыт, возраст и т.д. Максимум 1000 символов',
+                  counterText: '${_requirementsController.text.length}/1000',
+                ),
+                maxLength: 1000,
+              ),
+              const SizedBox(height: 16),
+              // Дата окончания набора
               InkWell(
                 onTap: _selectDeadline,
                 child: InputDecorator(
                   decoration: const InputDecoration(
-                    labelText: 'Дата окончания сбора средств',
+                    labelText: 'Дата окончания набора волонтеров',
                     border: OutlineInputBorder(),
                     suffixIcon: Icon(Icons.calendar_today),
                   ),
@@ -479,7 +515,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
                             ),
                           )
                         : const Text(
-                            'Создать проект',
+                            'Создать волонтерский проект',
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w600,

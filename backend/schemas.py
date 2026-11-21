@@ -87,11 +87,12 @@ class UserResponse(BaseModel):
 
 
 class ProjectCreate(BaseModel):
-    """Схема создания проекта"""
+    """Схема создания волонтерского проекта"""
     title: str
     description: str
-    goal: float
-    currency_code: CurrencyCode = "USD"
+    max_volunteers: int
+    volunteer_type: str = "general"
+    requirements: Optional[str] = None
     category: str = "general"
     video_url: Optional[str] = None
     image_urls: Optional[List[str]] = None
@@ -100,12 +101,14 @@ class ProjectCreate(BaseModel):
     creator_avatar: Optional[str] = None
     deadline: Optional[datetime] = None
 
-    @validator("goal")
-    def validate_goal(cls, v: float) -> float:
+    @validator("max_volunteers")
+    def validate_max_volunteers(cls, v: int) -> int:
         if v <= 0:
-            raise ValueError("goal must be greater than 0")
+            raise ValueError("max_volunteers must be greater than 0")
+        if v > 1000:
+            raise ValueError("max_volunteers must not exceed 1000")
         return v
-    
+
     class Config:
         orm_mode = True
 
@@ -122,13 +125,14 @@ class ProjectPublish(BaseModel):
 
 
 class ProjectResponse(BaseModel):
-    """Схема ответа проекта"""
+    """Схема ответа волонтерского проекта"""
     id: str
     title: str
     description: str
-    goal: float
-    current: float
-    currency_code: CurrencyCode = "USD"
+    max_volunteers: int
+    volunteers_count: int
+    volunteer_type: str = "general"
+    requirements: Optional[str] = None
     category: str
     video_url: Optional[str] = None
     image_urls: Optional[List[str]] = None
@@ -140,11 +144,10 @@ class ProjectResponse(BaseModel):
     moderation_notes: Optional[str] = None
     likes_count: int
     comments_count: int
-    supporters_count: int
     deadline: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
-    
+
     class Config:
         orm_mode = True
 
@@ -170,30 +173,30 @@ class CommentResponse(BaseModel):
         orm_mode = True
 
 
-class DonationCreate(BaseModel):
-    """Схема создания доната"""
-    user_id: str
-    amount: float
-
-    @validator("amount")
-    def validate_amount(cls, v: float) -> float:
-        if v <= 0:
-            raise ValueError("amount must be greater than 0")
-        return v
-
-
-class DonationResponse(BaseModel):
-    """Схема ответа доната"""
-    id: str
-    project_id: str
-    user_id: str
-    amount: float
-    currency_code: CurrencyCode = "USD"
-    status: str
-    created_at: datetime
-    
-    class Config:
-        orm_mode = True
+# class DonationCreate(BaseModel):
+#     """Схема создания доната (закомментировано - переход на волонтерскую платформу)"""
+#     user_id: str
+#     amount: float
+#
+#     @validator("amount")
+#     def validate_amount(cls, v: float) -> float:
+#         if v <= 0:
+#             raise ValueError("amount must be greater than 0")
+#         return v
+#
+#
+# class DonationResponse(BaseModel):
+#     """Схема ответа доната (закомментировано - переход на волонтерскую платформу)"""
+#     id: str
+#     project_id: str
+#     user_id: str
+#     amount: float
+#     currency_code: CurrencyCode = "USD"
+#     status: str
+#     created_at: datetime
+#
+#     class Config:
+#         orm_mode = True
 
 
 class SessionResponse(BaseModel):
@@ -207,20 +210,23 @@ class SessionResponse(BaseModel):
 
 
 class ProjectUpdate(BaseModel):
-    """Схема обновления проекта (редактирование автором)"""
+    """Схема обновления волонтерского проекта (редактирование автором)"""
     title: Optional[str] = None
     description: Optional[str] = None
-    goal: Optional[float] = None
-    currency_code: Optional[CurrencyCode] = None
+    max_volunteers: Optional[int] = None
+    volunteer_type: Optional[str] = None
+    requirements: Optional[str] = None
     category: Optional[str] = None
     video_url: Optional[str] = None
     image_urls: Optional[List[str]] = None
     deadline: Optional[datetime] = None
 
-    @validator("goal")
-    def validate_goal_optional(cls, v: Optional[float]) -> Optional[float]:
+    @validator("max_volunteers")
+    def validate_max_volunteers_optional(cls, v: Optional[int]) -> Optional[int]:
         if v is None:
             return v
         if v <= 0:
-            raise ValueError("goal must be greater than 0")
+            raise ValueError("max_volunteers must be greater than 0")
+        if v > 1000:
+            raise ValueError("max_volunteers must not exceed 1000")
         return v

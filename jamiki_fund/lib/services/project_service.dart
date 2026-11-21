@@ -190,4 +190,49 @@ class ProjectService {
       throw Exception(ApiErrorHelper.getErrorMessage(e));
     }
   }
+
+  // === Методы для волонтерского участия ===
+
+  Future<void> joinProject(String projectId, String userId) async {
+    try {
+      await _dio.post(
+        '/api/v1/projects/$projectId/join',
+        queryParameters: {'user_id': userId},
+      );
+    } catch (e) {
+      throw Exception(ApiErrorHelper.getErrorMessage(e));
+    }
+  }
+
+  Future<void> leaveProject(String projectId, String userId) async {
+    try {
+      await _dio.delete(
+        '/api/v1/projects/$projectId/join',
+        queryParameters: {'user_id': userId},
+      );
+    } catch (e) {
+      throw Exception(ApiErrorHelper.getErrorMessage(e));
+    }
+  }
+
+  Future<bool> isVolunteer(String projectId, String userId) async {
+    try {
+      final response = await _dio.get(
+        '/api/v1/projects/$projectId/volunteer/$userId',
+      );
+      return response.data['is_volunteer'] as bool;
+    } catch (e) {
+      throw Exception(ApiErrorHelper.getErrorMessage(e));
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> getProjectVolunteers(String projectId) async {
+    try {
+      final response = await _dio.get('/api/v1/projects/$projectId/volunteers');
+      final List<dynamic> data = response.data as List<dynamic>;
+      return data.map((json) => json as Map<String, dynamic>).toList();
+    } catch (e) {
+      throw Exception(ApiErrorHelper.getErrorMessage(e));
+    }
+  }
 }
