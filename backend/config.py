@@ -72,7 +72,7 @@ FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:8000")
 SENTRY_DSN = os.getenv("SENTRY_DSN", "")
 SENTRY_ENABLED = os.getenv("SENTRY_ENABLED", "false").lower() == "true"
 SENTRY_ENVIRONMENT = os.getenv("SENTRY_ENVIRONMENT", ENVIRONMENT)
-SENTRY_TRACES_SAMPLE_RATE = float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.1"))  # 10% запросов для трейсинга
+SENTRY_TRACES_SAMPLE_RATE = float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.05"))  # 5% запросов для трейсинга в production
 SENTRY_PROFILES_SAMPLE_RATE = float(os.getenv("SENTRY_PROFILES_SAMPLE_RATE", "0.1"))  # 10% для профилирования
 
 # Firebase Push Notifications

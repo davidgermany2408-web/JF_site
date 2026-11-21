@@ -1252,7 +1252,7 @@ async def support_project(project_id: str, donation_data: DonationCreate, db: Se
 # ==================== Загрузка файлов ====================
 
 # Хелпер для сохранения файла на диск
-async def save_file_to_disk(file: UploadFile, file_type: str, max_size: int) -> tuple[str, int, str]:
+async def save_file_to_disk(file: UploadFile, file_type: str, max_size: int, upload_dir: str = UPLOAD_DIR) -> tuple[str, int, str]:
     """
     Сохраняет загруженный файл на диск.
     Возвращает кортеж: (file_path, file_size, filename)
