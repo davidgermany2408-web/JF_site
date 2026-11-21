@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func, and_, or_
 from typing import List, Optional
 from datetime import datetime
-from models_db import UserDB, ProjectDB, CommentDB, LikeDB, SessionDB, FavoriteDB, DeviceTokenDB
+from models_db import UserDB, ProjectDB, CommentDB, LikeDB, SessionDB, FavoriteDB, DeviceTokenDB, VolunteerParticipationDB
 import logging
 
 logger = logging.getLogger(__name__)
@@ -152,7 +152,6 @@ class DatabaseService:
     @staticmethod
     def join_project(db: Session, project_id: str, user_id: str, user_name: str, user_avatar: Optional[str] = None) -> bool:
         """Присоединиться к проекту как волонтер (вернуть True если успешно, False если уже участвует)"""
-        from models_db import VolunteerParticipationDB
 
         project = db.query(ProjectDB).filter(ProjectDB.id == project_id).first()
         if not project:
@@ -190,7 +189,6 @@ class DatabaseService:
     @staticmethod
     def leave_project(db: Session, project_id: str, user_id: str) -> bool:
         """Покинуть проект (вернуть True если успешно, False если не участвовал)"""
-        from models_db import VolunteerParticipationDB
 
         participation = db.query(VolunteerParticipationDB).filter(
             VolunteerParticipationDB.project_id == project_id,
@@ -213,7 +211,6 @@ class DatabaseService:
     @staticmethod
     def is_volunteer(db: Session, project_id: str, user_id: str) -> bool:
         """Проверить, участвует ли пользователь в проекте"""
-        from models_db import VolunteerParticipationDB
 
         participation = db.query(VolunteerParticipationDB).filter(
             VolunteerParticipationDB.project_id == project_id,
@@ -225,7 +222,6 @@ class DatabaseService:
     @staticmethod
     def get_project_volunteers(db: Session, project_id: str) -> List[VolunteerParticipationDB]:
         """Получить список волонтеров проекта"""
-        from models_db import VolunteerParticipationDB
 
         return db.query(VolunteerParticipationDB).filter(
             VolunteerParticipationDB.project_id == project_id,
@@ -235,7 +231,6 @@ class DatabaseService:
     @staticmethod
     def get_user_volunteer_projects(db: Session, user_id: str) -> List[VolunteerParticipationDB]:
         """Получить проекты, в которых участвует пользователь"""
-        from models_db import VolunteerParticipationDB
 
         return db.query(VolunteerParticipationDB).filter(
             VolunteerParticipationDB.user_id == user_id,
@@ -290,8 +285,8 @@ class DatabaseService:
             "published_projects": db.query(ProjectDB).filter(ProjectDB.is_published == True).count(),
             "pending_projects": db.query(ProjectDB).filter(ProjectDB.moderation_status == "pending").count(),
             "total_users": db.query(UserDB).filter(UserDB.is_deleted == False).count(),
-            "total_donations": db.query(DonationDB).filter(DonationDB.status == "succeeded").count(),
-            "total_amount": db.query(func.sum(DonationDB.amount)).filter(DonationDB.status == "succeeded").scalar() or 0.0
+            "total_donations": 0,
+            "total_amount": 0.0
         }
         return stats
     

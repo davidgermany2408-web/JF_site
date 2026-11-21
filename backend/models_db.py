@@ -86,7 +86,7 @@ class ProjectDB(Base):
 class CommentDB(Base):
     """Модель комментария"""
     __tablename__ = "comments"
-    
+
     id = Column(String, primary_key=True, default=generate_uuid, index=True)
     project_id = Column(String, ForeignKey("projects.id"), nullable=False, index=True)
     user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
@@ -95,22 +95,6 @@ class CommentDB(Base):
     is_deleted = Column(Boolean, default=False, nullable=False)
     deleted_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=func.now(), nullable=False, index=True)
-
-
-# Удалено для волонтерского проекта
-    # class DonationDB(Base):
-    """Модель доната"""
-    __tablename__ = "donations"
-    
-    id = Column(String, primary_key=True, default=generate_uuid, index=True)
-    project_id = Column(String, ForeignKey("projects.id"), nullable=False, index=True)
-    user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
-    amount = Column(Float, nullable=False)
-    # Currency is derived from the project at donation time (historical record)
-    currency_code = Column(String(3), default="USD", nullable=False, index=True)
-    status = Column(String, default="succeeded", nullable=False, index=True)
-    created_at = Column(DateTime, default=func.now(), nullable=False, index=True)
-    processed_at = Column(DateTime, nullable=True)
 
 
 class LikeDB(Base):

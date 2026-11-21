@@ -39,14 +39,14 @@ def test_models_exist():
                 else:
                     print_result(f"FAIL ProjectDB missing {field} field")
                     return False
-            # Check that DonationDB class is commented out in models_db.py
+            # Check that DonationDB class is removed from models_db.py
             with open('models_db.py', 'r', encoding='utf-8') as f:
                 content = f.read()
-            if 'class DonationDB(Base):' in content and '# class DonationDB(Base):' not in content:
-                print_result("FAIL DonationDB class not commented out in models_db.py")
+            if 'class DonationDB(Base):' in content:
+                print_result("FAIL DonationDB class still present in models_db.py")
                 return False
             else:
-                print_result("OK DonationDB class is commented out in models_db.py")
+                print_result("OK DonationDB class is removed from models_db.py")
             return True
     except Exception as e:
         print_result(f"FAIL Model test error: {e}")

@@ -877,21 +877,14 @@ async def update_project(
     if not patch:
         return ProjectResponse.from_orm(project)
 
-    # Ограничения на изменение цели/валюты после донатов
-    # currency_code менять нельзя, если уже были успешные донаты (или current > 0)
-    if "currency_code" in patch and patch["currency_code"] != getattr(project, "currency_code", "USD"):
-        if project.current and project.current > 0:
-            raise HTTPException(status_code=400, detail="Cannot change currency after donations")
-        existing_donations = db.query(DonationDB).filter(
-            DonationDB.project_id == project_id,
-            DonationDB.status == "succeeded",
-        ).first()
-        if existing_donations:
-            raise HTTPException(status_code=400, detail="Cannot change currency after donations")
+    # Ограничения на изменение параметров проекта после присоединения волонтеров
+    if "max_volunteers" in patch and patch["max_volunteers"] is not None:
+        if project.volunteers_count and project.volunteers_count > 0:
+            # Can't reduce max_volunteers below current volunteers count
+            if patch["max_volunteers"] < project.volunteers_count:
+                raise HTTPException(status_code=400, detail="Cannot reduce max_volunteers below current volunteers count")
 
-    if "goal" in patch and patch["goal"] is not None:
-        if project.current and project.current > 0:
-            raise HTTPException(status_code=400, detail="Cannot change goal after donations")
+    # Volunteer_type и requirements можно менять, но если уже есть волонтеры, требуется повторная модерация
 
     # Если проект уже был одобрен/опубликован — любые изменения возвращают на модерацию
     # (иначе автор мог бы менять контент без повторной проверки)
