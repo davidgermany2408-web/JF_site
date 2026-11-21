@@ -12,7 +12,7 @@ restartPolicyType = "ON_FAILURE"
 restartPolicyMaxRetries = 10
 
 # Railway Persistent Volume для хранения загруженных файлов
-# Монтируется в /app/backend/uploads (WORKDIR в Dockerfile = /app, код в backend/ подпапке)
-# В Railway Dashboard нужно создать Volume и примонтировать к /app/backend/uploads
+# WORKDIR в Dockerfile = /app, поэтому путь внутри контейнера /app/uploads
+# В Railway Dashboard нужно создать Volume и примонтировать к /app/uploads
 [volumes]
-uploads = "/app/backend/uploads"
+uploads = "/app/uploads"

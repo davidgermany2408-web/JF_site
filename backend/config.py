@@ -53,7 +53,8 @@ ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"]
 ALLOWED_VIDEO_TYPES = ["video/mp4", "video/webm"]
 
 # Директория для хранения файлов (настроена через ENV для Railway Persistent Volume)
-UPLOAD_DIR = os.getenv("UPLOAD_DIR", "/app/backend/uploads")
+# В Docker WORKDIR=/app, поэтому путь внутри контейнера /app/uploads
+UPLOAD_DIR = os.getenv("UPLOAD_DIR", "/app/uploads")
 
 # Email настройки
 EMAIL_ENABLED = os.getenv("EMAIL_ENABLED", "false").lower() == "true"
