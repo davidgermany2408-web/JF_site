@@ -142,11 +142,13 @@ class MediaDB(Base):
     file_type = Column(String, nullable=True, index=True)  # 'image', 'video', 'document', 'audio' и т.д. (опционально для категоризации)
     
     # Для PostgreSQL используем BYTEA, для SQLite - LargeBinary
-    file_data = Column(BYTEA, nullable=False)
-    
+    # ПЕРЕХОД НА ФАЙЛОВУЮ СИСТЕМУ:
+    # file_data = Column(BYTEA, nullable=False) # Устаревшее поле
+    file_path = Column(String, nullable=True, index=True) # Новый путь к файлу
+
     file_size = Column(Integer, nullable=False)  # Размер в байтах
     created_at = Column(DateTime, default=func.now(), nullable=False, index=True)
-    
+
     # Индексы для быстрого поиска
     __table_args__ = (
         Index('idx_media_type', 'file_type'),

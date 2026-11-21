@@ -55,6 +55,50 @@
 
 ---
 
+### 🌐 [docs/jamikifund-deployment-diagram.svg](docs/jamikifund-deployment-diagram.svg)
+**Диаграмма развёртывания (SVG)** — русский текст читается нормально · откройте в браузере
+
+### 🌐 [docs/jamikifund-deployment-diagram.html](docs/jamikifund-deployment-diagram.html)
+Просмотр SVG + кнопка **Скачать PNG**
+
+### 🖼 [docs/jamikifund-deployment-diagram.png](docs/jamikifund-deployment-diagram.png)
+PNG (если из PlantUML — может быть с ошибками шрифта; лучше SVG)
+
+### 📄 [docs/jamikifund-deployment-diagram.puml](docs/jamikifund-deployment-diagram.puml)
+**PlantUML — диаграмма развёртывания** → [plantuml.com](https://www.plantuml.com/plantuml/uml/) → Export PNG/SVG
+
+### 📄 [docs/jamikifund-feed-algorithm.puml](docs/jamikifund-feed-algorithm.puml)
+**PlantUML — алгоритм ленты проектов** (блок-схема FeedScreen)
+
+---
+
+### 📊 [docs/jamikifund-donation-algorithm.svg](docs/jamikifund-donation-algorithm.svg)
+**Алгоритм оформления поддержки проекта** — блок-схема (сетка, как на учебном примере) · [HTML](docs/jamikifund-donation-algorithm.html)
+
+### 📊 [docs/jamikifund-feed-algorithm.html](docs/jamikifund-feed-algorithm.html)
+**Алгоритм формирования и отображения ленты проектов** — блок-схема (GOST-стиль):
+- FeedScreen, загрузка API, фильтрация, PageView, видео
+- **Скачать PNG**
+
+---
+
+### 🧩 [docs/jamikifund-component-diagram.html](docs/jamikifund-component-diagram.html)
+**Рисунок 3.1 — Диаграмма компонентов (UML)** — содержит:
+- Пакеты View / Controller, PostgreSQL, Redis
+- Стиль как в учебной UML-диаграмме (розовые компоненты, серый фон)
+- **Скачать PNG** одной кнопкой
+
+---
+
+### 📱 [docs/jamikifund-mobile-architecture.html](docs/jamikifund-mobile-architecture.html)
+**Схема мобильного приложения (HTML, белый фон)** — содержит:
+- Диаграммы Mermaid: архитектура, слои, навигация, авторизация
+- Выбор схемы в списке и **скачивание в PNG**
+- Кнопка «Скачать PDF (все)» для всего документа
+- Откройте файл в браузере (нужен интернет для Mermaid и html2canvas CDN)
+
+---
+
 ### 🔄 [REGENERATION_PROMPT.md](REGENERATION_PROMPT.md)
 **Промпт для регенерации проекта** - содержит:
 - Полное описание проекта

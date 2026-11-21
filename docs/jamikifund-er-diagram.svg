@@ -1,0 +1,283 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 960" width="1260" height="960" font-family="Segoe UI, Arial, sans-serif">
+<defs>
+  <filter id="sh" x="-5%" y="-5%" width="110%" height="110%">
+    <feDropShadow dx="1.5" dy="1.5" stdDeviation="1.2" flood-opacity="0.18"/>
+  </filter>
+</defs>
+<rect width="1260" height="960" fill="#F4F6F8"/>
+<text x="630" y="26" text-anchor="middle" font-size="16" font-weight="bold" fill="#111">Схема базы данных JamikiFund (PostgreSQL 16)</text>
+<path d="M 150 260 L 150 178" fill="none" stroke="#37536B" stroke-width="1.4"/>
+<path d="M 150 468 L 150 560" fill="none" stroke="#37536B" stroke-width="1.4"/>
+<path d="M 320 300 L 400 300 L 400 150 L 480 150" fill="none" stroke="#37536B" stroke-width="1.4"/>
+<path d="M 320 350 L 440 350 L 440 390 L 480 390" fill="none" stroke="#37536B" stroke-width="1.4"/>
+<path d="M 320 410 L 420 410 L 420 600 L 480 600" fill="none" stroke="#37536B" stroke-width="1.4"/>
+<path d="M 320 445 L 400 445 L 400 770 L 480 770" fill="none" stroke="#37536B" stroke-width="1.4"/>
+<path d="M 200 260 L 200 45 L 1040 45 L 1040 200" fill="none" stroke="#37536B" stroke-width="1.4"/>
+<path d="M 730 150 L 800 150 L 800 285 L 900 285" fill="none" stroke="#37536B" stroke-width="1.4"/>
+<path d="M 730 395 L 900 395" fill="none" stroke="#37536B" stroke-width="1.4"/>
+<path d="M 730 600 L 820 600 L 820 480 L 900 480" fill="none" stroke="#37536B" stroke-width="1.4"/>
+<path d="M 730 780 L 1040 780 L 1040 534" fill="none" stroke="#37536B" stroke-width="1.4"/>
+<text x="158" y="250" font-size="11" font-weight="bold" fill="#B03030">1</text>
+<text x="158" y="192" font-size="11" font-weight="bold" fill="#B03030">N</text>
+<text x="158" y="482" font-size="11" font-weight="bold" fill="#B03030">1</text>
+<text x="158" y="552" font-size="11" font-weight="bold" fill="#B03030">N</text>
+<text x="328" y="295" font-size="11" font-weight="bold" fill="#B03030">1</text>
+<text x="462" y="145" font-size="11" font-weight="bold" fill="#B03030">N</text>
+<text x="328" y="345" font-size="11" font-weight="bold" fill="#B03030">1</text>
+<text x="462" y="385" font-size="11" font-weight="bold" fill="#B03030">N</text>
+<text x="328" y="405" font-size="11" font-weight="bold" fill="#B03030">1</text>
+<text x="462" y="595" font-size="11" font-weight="bold" fill="#B03030">N</text>
+<text x="328" y="440" font-size="11" font-weight="bold" fill="#B03030">1</text>
+<text x="462" y="765" font-size="11" font-weight="bold" fill="#B03030">N</text>
+<text x="208" y="250" font-size="11" font-weight="bold" fill="#B03030">1</text>
+<text x="1048" y="192" font-size="11" font-weight="bold" fill="#B03030">N</text>
+<text x="738" y="145" font-size="11" font-weight="bold" fill="#B03030">1</text>
+<text x="882" y="280" font-size="11" font-weight="bold" fill="#B03030">N</text>
+<text x="738" y="390" font-size="11" font-weight="bold" fill="#B03030">1</text>
+<text x="882" y="390" font-size="11" font-weight="bold" fill="#B03030">N</text>
+<text x="738" y="595" font-size="11" font-weight="bold" fill="#B03030">1</text>
+<text x="882" y="475" font-size="11" font-weight="bold" fill="#B03030">N</text>
+<text x="738" y="775" font-size="11" font-weight="bold" fill="#B03030">1</text>
+<text x="1048" y="548" font-size="11" font-weight="bold" fill="#B03030">N</text>
+<g filter="url(#sh)">
+<rect x="60" y="60" width="260" height="118" fill="#fff" stroke="#003650" stroke-width="1.4"/>
+<rect x="60" y="60" width="260" height="28" fill="#003650"/>
+<text x="190.0" y="79" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">sessions</text>
+<text x="68" y="101" font-size="10" font-weight="bold" text-decoration="underline" fill="#111">token</text>
+<text x="312" y="101" text-anchor="end" font-size="9" fill="#777">varchar PK</text>
+<line x1="60" y1="106" x2="320" y2="106" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="119" font-size="10" fill="#1F5C8B">user_id</text>
+<text x="312" y="119" text-anchor="end" font-size="9" fill="#777">varchar FK</text>
+<line x1="60" y1="124" x2="320" y2="124" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="137" font-size="10" fill="#111">expires_at</text>
+<text x="312" y="137" text-anchor="end" font-size="9" fill="#777">timestamp</text>
+<line x1="60" y1="142" x2="320" y2="142" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="155" font-size="10" fill="#111">created_at</text>
+<text x="312" y="155" text-anchor="end" font-size="9" fill="#777">timestamp</text>
+<line x1="60" y1="160" x2="320" y2="160" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="173" font-size="10" fill="#111">last_activity</text>
+<text x="312" y="173" text-anchor="end" font-size="9" fill="#777">timestamp</text>
+</g>
+<g filter="url(#sh)">
+<rect x="60" y="260" width="260" height="208" fill="#fff" stroke="#003650" stroke-width="1.4"/>
+<rect x="60" y="260" width="260" height="28" fill="#003650"/>
+<text x="190.0" y="279" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">users</text>
+<text x="68" y="301" font-size="10" font-weight="bold" text-decoration="underline" fill="#111">id</text>
+<text x="312" y="301" text-anchor="end" font-size="9" fill="#777">varchar PK</text>
+<line x1="60" y1="306" x2="320" y2="306" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="319" font-size="10" fill="#111">email</text>
+<text x="312" y="319" text-anchor="end" font-size="9" fill="#777">varchar UQ</text>
+<line x1="60" y1="324" x2="320" y2="324" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="337" font-size="10" fill="#111">name</text>
+<text x="312" y="337" text-anchor="end" font-size="9" fill="#777">varchar</text>
+<line x1="60" y1="342" x2="320" y2="342" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="355" font-size="10" fill="#111">password_hash</text>
+<text x="312" y="355" text-anchor="end" font-size="9" fill="#777">varchar</text>
+<line x1="60" y1="360" x2="320" y2="360" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="373" font-size="10" fill="#111">avatar_url</text>
+<text x="312" y="373" text-anchor="end" font-size="9" fill="#777">varchar</text>
+<line x1="60" y1="378" x2="320" y2="378" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="391" font-size="10" fill="#111">bio</text>
+<text x="312" y="391" text-anchor="end" font-size="9" fill="#777">text</text>
+<line x1="60" y1="396" x2="320" y2="396" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="409" font-size="10" fill="#111">phone</text>
+<text x="312" y="409" text-anchor="end" font-size="9" fill="#777">varchar</text>
+<line x1="60" y1="414" x2="320" y2="414" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="427" font-size="10" fill="#111">is_admin</text>
+<text x="312" y="427" text-anchor="end" font-size="9" fill="#777">boolean</text>
+<line x1="60" y1="432" x2="320" y2="432" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="445" font-size="10" fill="#111">is_deleted</text>
+<text x="312" y="445" text-anchor="end" font-size="9" fill="#777">boolean</text>
+<line x1="60" y1="450" x2="320" y2="450" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="463" font-size="10" fill="#111">created_at</text>
+<text x="312" y="463" text-anchor="end" font-size="9" fill="#777">timestamp</text>
+</g>
+<g filter="url(#sh)">
+<rect x="60" y="560" width="260" height="118" fill="#fff" stroke="#003650" stroke-width="1.4"/>
+<rect x="60" y="560" width="260" height="28" fill="#003650"/>
+<text x="190.0" y="579" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">device_tokens</text>
+<text x="68" y="601" font-size="10" font-weight="bold" text-decoration="underline" fill="#111">id</text>
+<text x="312" y="601" text-anchor="end" font-size="9" fill="#777">varchar PK</text>
+<line x1="60" y1="606" x2="320" y2="606" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="619" font-size="10" fill="#1F5C8B">user_id</text>
+<text x="312" y="619" text-anchor="end" font-size="9" fill="#777">varchar FK</text>
+<line x1="60" y1="624" x2="320" y2="624" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="637" font-size="10" fill="#111">token</text>
+<text x="312" y="637" text-anchor="end" font-size="9" fill="#777">varchar UQ</text>
+<line x1="60" y1="642" x2="320" y2="642" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="655" font-size="10" fill="#111">platform</text>
+<text x="312" y="655" text-anchor="end" font-size="9" fill="#777">varchar</text>
+<line x1="60" y1="660" x2="320" y2="660" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="673" font-size="10" fill="#111">created_at</text>
+<text x="312" y="673" text-anchor="end" font-size="9" fill="#777">timestamp</text>
+</g>
+<g filter="url(#sh)">
+<rect x="60" y="760" width="260" height="154" fill="#fff" stroke="#003650" stroke-width="1.4"/>
+<rect x="60" y="760" width="260" height="28" fill="#003650"/>
+<text x="190.0" y="779" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">media</text>
+<text x="68" y="801" font-size="10" font-weight="bold" text-decoration="underline" fill="#111">id</text>
+<text x="312" y="801" text-anchor="end" font-size="9" fill="#777">varchar PK</text>
+<line x1="60" y1="806" x2="320" y2="806" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="819" font-size="10" fill="#111">filename</text>
+<text x="312" y="819" text-anchor="end" font-size="9" fill="#777">varchar</text>
+<line x1="60" y1="824" x2="320" y2="824" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="837" font-size="10" fill="#111">content_type</text>
+<text x="312" y="837" text-anchor="end" font-size="9" fill="#777">varchar</text>
+<line x1="60" y1="842" x2="320" y2="842" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="855" font-size="10" fill="#111">file_type</text>
+<text x="312" y="855" text-anchor="end" font-size="9" fill="#777">varchar</text>
+<line x1="60" y1="860" x2="320" y2="860" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="873" font-size="10" fill="#111">file_data</text>
+<text x="312" y="873" text-anchor="end" font-size="9" fill="#777">bytea</text>
+<line x1="60" y1="878" x2="320" y2="878" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="891" font-size="10" fill="#111">file_size</text>
+<text x="312" y="891" text-anchor="end" font-size="9" fill="#777">integer</text>
+<line x1="60" y1="896" x2="320" y2="896" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="68" y="909" font-size="10" fill="#111">created_at</text>
+<text x="312" y="909" text-anchor="end" font-size="9" fill="#777">timestamp</text>
+</g>
+<g filter="url(#sh)">
+<rect x="480" y="80" width="250" height="154" fill="#fff" stroke="#003650" stroke-width="1.4"/>
+<rect x="480" y="80" width="250" height="28" fill="#003650"/>
+<text x="605.0" y="99" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">comments</text>
+<text x="488" y="121" font-size="10" font-weight="bold" text-decoration="underline" fill="#111">id</text>
+<text x="722" y="121" text-anchor="end" font-size="9" fill="#777">varchar PK</text>
+<line x1="480" y1="126" x2="730" y2="126" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="488" y="139" font-size="10" fill="#1F5C8B">project_id</text>
+<text x="722" y="139" text-anchor="end" font-size="9" fill="#777">varchar FK</text>
+<line x1="480" y1="144" x2="730" y2="144" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="488" y="157" font-size="10" fill="#1F5C8B">user_id</text>
+<text x="722" y="157" text-anchor="end" font-size="9" fill="#777">varchar FK</text>
+<line x1="480" y1="162" x2="730" y2="162" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="488" y="175" font-size="10" fill="#111">user_name</text>
+<text x="722" y="175" text-anchor="end" font-size="9" fill="#777">varchar</text>
+<line x1="480" y1="180" x2="730" y2="180" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="488" y="193" font-size="10" fill="#111">content</text>
+<text x="722" y="193" text-anchor="end" font-size="9" fill="#777">text</text>
+<line x1="480" y1="198" x2="730" y2="198" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="488" y="211" font-size="10" fill="#111">is_deleted</text>
+<text x="722" y="211" text-anchor="end" font-size="9" fill="#777">boolean</text>
+<line x1="480" y1="216" x2="730" y2="216" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="488" y="229" font-size="10" fill="#111">created_at</text>
+<text x="722" y="229" text-anchor="end" font-size="9" fill="#777">timestamp</text>
+</g>
+<g filter="url(#sh)">
+<rect x="480" y="320" width="250" height="154" fill="#fff" stroke="#003650" stroke-width="1.4"/>
+<rect x="480" y="320" width="250" height="28" fill="#003650"/>
+<text x="605.0" y="339" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">donations</text>
+<text x="488" y="361" font-size="10" font-weight="bold" text-decoration="underline" fill="#111">id</text>
+<text x="722" y="361" text-anchor="end" font-size="9" fill="#777">varchar PK</text>
+<line x1="480" y1="366" x2="730" y2="366" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="488" y="379" font-size="10" fill="#1F5C8B">project_id</text>
+<text x="722" y="379" text-anchor="end" font-size="9" fill="#777">varchar FK</text>
+<line x1="480" y1="384" x2="730" y2="384" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="488" y="397" font-size="10" fill="#1F5C8B">user_id</text>
+<text x="722" y="397" text-anchor="end" font-size="9" fill="#777">varchar FK</text>
+<line x1="480" y1="402" x2="730" y2="402" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="488" y="415" font-size="10" fill="#111">amount</text>
+<text x="722" y="415" text-anchor="end" font-size="9" fill="#777">float</text>
+<line x1="480" y1="420" x2="730" y2="420" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="488" y="433" font-size="10" fill="#111">currency_code</text>
+<text x="722" y="433" text-anchor="end" font-size="9" fill="#777">varchar(3)</text>
+<line x1="480" y1="438" x2="730" y2="438" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="488" y="451" font-size="10" fill="#111">status</text>
+<text x="722" y="451" text-anchor="end" font-size="9" fill="#777">varchar</text>
+<line x1="480" y1="456" x2="730" y2="456" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="488" y="469" font-size="10" fill="#111">created_at</text>
+<text x="722" y="469" text-anchor="end" font-size="9" fill="#777">timestamp</text>
+</g>
+<g filter="url(#sh)">
+<rect x="480" y="560" width="250" height="82" fill="#fff" stroke="#003650" stroke-width="1.4"/>
+<rect x="480" y="560" width="250" height="28" fill="#003650"/>
+<text x="605.0" y="579" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">likes</text>
+<text x="488" y="601" font-size="10" font-weight="bold" text-decoration="underline" fill="#111">project_id</text>
+<text x="722" y="601" text-anchor="end" font-size="9" fill="#777">varchar PK,FK</text>
+<line x1="480" y1="606" x2="730" y2="606" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="488" y="619" font-size="10" font-weight="bold" text-decoration="underline" fill="#111">user_id</text>
+<text x="722" y="619" text-anchor="end" font-size="9" fill="#777">varchar PK,FK</text>
+<line x1="480" y1="624" x2="730" y2="624" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="488" y="637" font-size="10" fill="#111">created_at</text>
+<text x="722" y="637" text-anchor="end" font-size="9" fill="#777">timestamp</text>
+</g>
+<g filter="url(#sh)">
+<rect x="480" y="720" width="250" height="100" fill="#fff" stroke="#003650" stroke-width="1.4"/>
+<rect x="480" y="720" width="250" height="28" fill="#003650"/>
+<text x="605.0" y="739" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">favorites</text>
+<text x="488" y="761" font-size="10" font-weight="bold" text-decoration="underline" fill="#111">id</text>
+<text x="722" y="761" text-anchor="end" font-size="9" fill="#777">varchar PK</text>
+<line x1="480" y1="766" x2="730" y2="766" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="488" y="779" font-size="10" fill="#1F5C8B">user_id</text>
+<text x="722" y="779" text-anchor="end" font-size="9" fill="#777">varchar FK</text>
+<line x1="480" y1="784" x2="730" y2="784" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="488" y="797" font-size="10" fill="#1F5C8B">project_id</text>
+<text x="722" y="797" text-anchor="end" font-size="9" fill="#777">varchar FK</text>
+<line x1="480" y1="802" x2="730" y2="802" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="488" y="815" font-size="10" fill="#111">created_at</text>
+<text x="722" y="815" text-anchor="end" font-size="9" fill="#777">timestamp</text>
+</g>
+<g filter="url(#sh)">
+<rect x="900" y="200" width="290" height="334" fill="#fff" stroke="#003650" stroke-width="1.4"/>
+<rect x="900" y="200" width="290" height="28" fill="#003650"/>
+<text x="1045.0" y="219" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">projects</text>
+<text x="908" y="241" font-size="10" font-weight="bold" text-decoration="underline" fill="#111">id</text>
+<text x="1182" y="241" text-anchor="end" font-size="9" fill="#777">varchar PK</text>
+<line x1="900" y1="246" x2="1190" y2="246" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="908" y="259" font-size="10" fill="#111">title</text>
+<text x="1182" y="259" text-anchor="end" font-size="9" fill="#777">varchar</text>
+<line x1="900" y1="264" x2="1190" y2="264" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="908" y="277" font-size="10" fill="#111">description</text>
+<text x="1182" y="277" text-anchor="end" font-size="9" fill="#777">text</text>
+<line x1="900" y1="282" x2="1190" y2="282" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="908" y="295" font-size="10" fill="#111">goal</text>
+<text x="1182" y="295" text-anchor="end" font-size="9" fill="#777">float</text>
+<line x1="900" y1="300" x2="1190" y2="300" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="908" y="313" font-size="10" fill="#111">current</text>
+<text x="1182" y="313" text-anchor="end" font-size="9" fill="#777">float</text>
+<line x1="900" y1="318" x2="1190" y2="318" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="908" y="331" font-size="10" fill="#111">currency_code</text>
+<text x="1182" y="331" text-anchor="end" font-size="9" fill="#777">varchar(3)</text>
+<line x1="900" y1="336" x2="1190" y2="336" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="908" y="349" font-size="10" fill="#111">category</text>
+<text x="1182" y="349" text-anchor="end" font-size="9" fill="#777">varchar</text>
+<line x1="900" y1="354" x2="1190" y2="354" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="908" y="367" font-size="10" fill="#111">video_url</text>
+<text x="1182" y="367" text-anchor="end" font-size="9" fill="#777">varchar</text>
+<line x1="900" y1="372" x2="1190" y2="372" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="908" y="385" font-size="10" fill="#111">image_urls</text>
+<text x="1182" y="385" text-anchor="end" font-size="9" fill="#777">json</text>
+<line x1="900" y1="390" x2="1190" y2="390" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="908" y="403" font-size="10" fill="#1F5C8B">creator_id</text>
+<text x="1182" y="403" text-anchor="end" font-size="9" fill="#777">varchar FK</text>
+<line x1="900" y1="408" x2="1190" y2="408" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="908" y="421" font-size="10" fill="#111">is_published</text>
+<text x="1182" y="421" text-anchor="end" font-size="9" fill="#777">boolean</text>
+<line x1="900" y1="426" x2="1190" y2="426" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="908" y="439" font-size="10" fill="#111">moderation_status</text>
+<text x="1182" y="439" text-anchor="end" font-size="9" fill="#777">varchar</text>
+<line x1="900" y1="444" x2="1190" y2="444" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="908" y="457" font-size="10" fill="#111">likes_count</text>
+<text x="1182" y="457" text-anchor="end" font-size="9" fill="#777">integer</text>
+<line x1="900" y1="462" x2="1190" y2="462" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="908" y="475" font-size="10" fill="#111">comments_count</text>
+<text x="1182" y="475" text-anchor="end" font-size="9" fill="#777">integer</text>
+<line x1="900" y1="480" x2="1190" y2="480" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="908" y="493" font-size="10" fill="#111">supporters_count</text>
+<text x="1182" y="493" text-anchor="end" font-size="9" fill="#777">integer</text>
+<line x1="900" y1="498" x2="1190" y2="498" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="908" y="511" font-size="10" fill="#111">deadline</text>
+<text x="1182" y="511" text-anchor="end" font-size="9" fill="#777">timestamp</text>
+<line x1="900" y1="516" x2="1190" y2="516" stroke="#D8E0E8" stroke-width="0.7"/>
+<text x="908" y="529" font-size="10" fill="#111">created_at</text>
+<text x="1182" y="529" text-anchor="end" font-size="9" fill="#777">timestamp</text>
+</g>
+<g font-size="11" fill="#111">
+  <text x="480" y="905" font-weight="bold" text-decoration="underline">id</text>
+  <text x="500" y="905">— первичный ключ (PK)</text>
+  <text x="660" y="905" fill="#1F5C8B">user_id</text>
+  <text x="710" y="905">— внешний ключ (FK)</text>
+  <text x="860" y="905" font-weight="bold" fill="#B03030">1 — N</text>
+  <text x="905" y="905">— связь «один-ко-многим»</text>
+  <text x="480" y="928">Таблица media хранит файлы (фото/видео) и не связана внешними ключами.</text>
+</g>
+</svg>

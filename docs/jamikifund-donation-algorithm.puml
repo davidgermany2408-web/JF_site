@@ -1,0 +1,60 @@
+@startuml jamikifund-donation-algorithm
+' Блок-схема · UTF-8 · лучше смотреть .svg
+
+skinparam backgroundColor #F8F8F8
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam ActivityBorderColor black
+skinparam ActivityBackgroundColor white
+skinparam ActivityDiamondBackgroundColor white
+skinparam ArrowColor black
+skinparam ArrowThickness 1.5
+
+title Алгоритм оформления поддержки проекта
+
+start
+:Нажатие «Поддержать»\n(лента / детали проекта);
+:Открытие **DonationScreen**\n(projectId);
+:GET /api/v1/projects/{id};
+
+if (Проект загружен?) then (да)
+else (нет)
+  floating note right: A
+  :Показать ошибку загрузки;
+  stop
+endif
+
+:Форма: сумма, валюта проекта;
+:Ввод суммы · отправка;
+
+if (Форма валидна?) then (да)
+else (нет)
+  :A: сообщение об ошибке;
+  stop
+endif
+
+if (Авторизован?) then (да)
+else (нет)
+  :A: «Необходимо войти»;
+  stop
+endif
+
+if (Сумма больше 0?) then (да)
+else (нет)
+  :A: «Введите корректную сумму»;
+  stop
+endif
+
+:POST /api/v1/projects/{id}/support\nuser_id, amount;
+
+if (Успех?) then (да)
+else (нет)
+  :A: ошибка API;
+  stop
+endif
+
+:Сервер: донат, обновление\ncurrent, push, кэш;
+:«Спасибо» · pop(true);
+stop
+
+@enduml

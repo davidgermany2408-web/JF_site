@@ -23,8 +23,8 @@ COPY backend/ .
 # Делаем entrypoint скрипт исполняемым
 RUN chmod +x entrypoint.sh
 
-# Создаем директорию для uploads (если нужно)
-RUN mkdir -p uploads/images uploads/videos
+# Создаем директорию для uploads (если нужно) - все поддиректории для разных типов файлов
+RUN mkdir -p uploads/images uploads/videos uploads/documents uploads/audio uploads/other
 
 # Открываем порт
 EXPOSE 8000

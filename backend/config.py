@@ -52,6 +52,9 @@ MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"]
 ALLOWED_VIDEO_TYPES = ["video/mp4", "video/webm"]
 
+# Директория для хранения файлов (настроена через ENV для Railway Persistent Volume)
+UPLOAD_DIR = os.getenv("UPLOAD_DIR", "/app/backend/uploads")
+
 # Email настройки
 EMAIL_ENABLED = os.getenv("EMAIL_ENABLED", "false").lower() == "true"
 SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")

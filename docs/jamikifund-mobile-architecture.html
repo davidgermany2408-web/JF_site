@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>JamikiFund — схема мобильного приложения</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #ffffff !important;
+      color: #1a1a1a;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      line-height: 1.5;
+    }
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: #ffffff;
+      border-bottom: 1px solid #e0e0e0;
+      padding: 12px 24px;
+    }
+    .toolbar h1 {
+      margin: 0 0 10px;
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: #003650;
+    }
+    .download-panel {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .download-panel label {
+      font-size: 14px;
+      color: #333333;
+      font-weight: 500;
+    }
+    select {
+      flex: 1;
+      min-width: 240px;
+      max-width: 440px;
+      padding: 9px 12px;
+      border: 1px solid #cccccc;
+      border-radius: 8px;
+      font-size: 14px;
+      background: #ffffff;
+    }
+    select:focus {
+      outline: 2px solid #003650;
+      outline-offset: 1px;
+    }
+    button {
+      background: #003650;
+      color: #ffffff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    button:hover { background: #004d6e; }
+    button:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+    button.secondary {
+      background: #ffffff;
+      color: #333333;
+      border: 1px solid #cccccc;
+    }
+    button.secondary:hover { background: #f5f5f5; }
+    .status-msg {
+      margin: 8px 0 0;
+      font-size: 13px;
+      color: #666666;
+      min-height: 1.2em;
+    }
+    .status-msg.error { color: #b00020; }
+    .status-msg.ok { color: #006644; }
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 32px 24px 64px;
+      background: #ffffff;
+    }
+    .intro {
+      margin-bottom: 32px;
+      font-size: 15px;
+      color: #444444;
+    }
+    section {
+      margin-bottom: 48px;
+      page-break-inside: avoid;
+    }
+    section h2 {
+      font-size: 1.3rem;
+      color: #003650;
+      border-bottom: 2px solid #003650;
+      padding-bottom: 8px;
+      margin: 0 0 8px;
+    }
+    section p.desc {
+      margin: 0 0 12px;
+      font-size: 14px;
+      color: #555555;
+    }
+    .section-actions {
+      margin-bottom: 12px;
+    }
+    .section-actions button {
+      padding: 6px 14px;
+      font-size: 13px;
+    }
+    .mermaid-wrap {
+      background: #ffffff;
+      border: 1px solid #e8e8e8;
+      border-radius: 12px;
+      padding: 24px 16px;
+      overflow: visible;
+    }
+    .mermaid svg { background: #ffffff !important; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      border: 1px solid #dddddd;
+      padding: 10px 14px;
+      text-align: left;
+    }
+    th {
+      background: #f5f5f5;
+      color: #003650;
+    }
+    code {
+      background: #f0f4f6;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    footer {
+      margin-top: 48px;
+      padding-top: 16px;
+      border-top: 1px solid #e0e0e0;
+      font-size: 13px;
+      color: #888888;
+    }
+    @media print {
+      .toolbar, .section-actions { display: none; }
+      html, body, main, .mermaid-wrap {
+        background: #ffffff !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="toolbar">
+    <h1>JamikiFund — архитектура мобильного приложения</h1>
+    <div class="download-panel">
+      <label for="diagram-select">Схема:</label>
+      <select id="diagram-select">
+        <option value="diagram-1">1. Общая архитектура</option>
+        <option value="diagram-2">2. Слои мобильного приложения</option>
+        <option value="diagram-3">3. Запуск и навигация</option>
+        <option value="diagram-4">4. Авторизация</option>
+        <option value="diagram-5">5. Основные сценарии</option>
+        <option value="diagram-6">6. Роли пользователей</option>
+      </select>
+      <button type="button" id="btn-download-png">Скачать PNG</button>
+      <button type="button" class="secondary" id="btn-print-pdf">Скачать PDF (все)</button>
+    </div>
+    <p id="status-msg" class="status-msg" role="status"></p>
+  </header>
+
+  <main>
+    <p class="intro">
+      Выберите схему в списке и нажмите «Скачать PNG». Файл сохранится с белым фоном.
+      Дождитесь отрисовки диаграмм (несколько секунд после открытия страницы).
+    </p>
+
+    <section id="diagram-1" data-filename="01-obshaya-arhitektura">
+      <h2>1. Общая архитектура</h2>
+      <p class="desc">Мобильное приложение, сервер, база данных и push-уведомления.</p>
+      <div class="section-actions">
+        <button type="button" class="secondary btn-section-png" data-target="diagram-1">Скачать эту схему (PNG)</button>
+      </div>
+      <div class="mermaid-wrap" data-export-target>
+        <pre class="mermaid">
+flowchart TB
+    subgraph Mobile["Flutter App jamiki_fund"]
+        UI[Screens / Widgets]
+        PR[Providers]
+        SV[Services Dio]
+        LOC[(Secure Storage JWT)]
+        FCM[Firebase Messaging]
+        UI --> PR --> SV
+        PR --> LOC
+        FCM --> SV
+    end
+    subgraph Backend["FastAPI backend"]
+        API[REST /api/v1]
+        API --> DB[(PostgreSQL)]
+        API --> REDIS[(Redis)]
+        PUSH[push_service] --> FCM_SRV[Firebase Admin]
+    end
+    SV -->|HTTPS JWT| API
+    FCM_SRV --> FCM
+        </pre>
+      </div>
+    </section>
+
+    <section id="diagram-2" data-filename="02-sloi-prilozheniya">
+      <h2>2. Слои мобильного приложения</h2>
+      <p class="desc">Экран - Provider - Service - API.</p>
+      <div class="section-actions">
+        <button type="button" class="secondary btn-section-png" data-target="diagram-2">Скачать эту схему (PNG)</button>
+      </div>
+      <div class="mermaid-wrap" data-export-target>
+        <pre class="mermaid">
+flowchart LR
+    subgraph Presentation
+        main[main.dart]
+        welcome[WelcomeScreen]
+        main_scr[MainScreen]
+        detail[ProjectDetailScreen]
+    end
+    subgraph State
+        AP[AuthProvider]
+        PP[ProjectProvider]
+    end
+    subgraph Data
+        AS[AuthService]
+        PS[ProjectService]
+    end
+    main --> welcome --> main_scr --> detail
+    AP --> AS
+    PP --> PS
+        </pre>
+      </div>
+    </section>
+
+    <section id="diagram-3" data-filename="03-zapusk-i-navigaciya">
+      <h2>3. Запуск и навигация</h2>
+      <p class="desc">Старт приложения и переходы между экранами.</p>
+      <div class="section-actions">
+        <button type="button" class="secondary btn-section-png" data-target="diagram-3">Скачать эту схему (PNG)</button>
+      </div>
+      <div class="mermaid-wrap" data-export-target>
+        <pre class="mermaid">
+flowchart TD
+    START([main]) --> ENV[Env.load]
+    ENV --> APP[WelcomeScreen]
+    APP -->|JWT OK| MAIN[MainScreen]
+    APP -->|нет| WELCOME[Приветствие]
+    WELCOME --> LOGIN[Login / Register]
+    LOGIN --> MAIN
+    MAIN --> T0[Feed]
+    MAIN --> T1[Search]
+    MAIN --> T2[Create]
+    MAIN --> T3[Profile]
+    T0 --> DETAIL[ProjectDetail]
+    DETAIL --> DON[Donation]
+    DETAIL --> COM[Comments]
+        </pre>
+      </div>
+    </section>
+
+    <section id="diagram-4" data-filename="04-avtorizaciya">
+      <h2>4. Авторизация</h2>
+      <p class="desc">Вход и сохранение сессии.</p>
+      <div class="section-actions">
+        <button type="button" class="secondary btn-section-png" data-target="diagram-4">Скачать эту схему (PNG)</button>
+      </div>
+      <div class="mermaid-wrap" data-export-target>
+        <pre class="mermaid">
+sequenceDiagram
+    participant U as Пользователь
+    participant AP as AuthProvider
+    participant API as FastAPI
+    U->>AP: login
+    AP->>API: POST /auth/login
+    API-->>AP: JWT
+    AP->>AP: Secure Storage
+        </pre>
+      </div>
+    </section>
+
+    <section id="diagram-5" data-filename="05-osnovnye-scenarii">
+      <h2>5. Основные сценарии</h2>
+      <p class="desc">Лента, создание проекта, донат, профиль.</p>
+      <div class="section-actions">
+        <button type="button" class="secondary btn-section-png" data-target="diagram-5">Скачать эту схему (PNG)</button>
+      </div>
+      <div class="mermaid-wrap" data-export-target>
+        <pre class="mermaid">
+flowchart TB
+    subgraph Feed[Лента]
+        F1[loadProjects]
+        F2[GET /projects]
+    end
+    subgraph Create[Создание]
+        C1[CreateProjectScreen]
+        C2[UploadService]
+        C3[POST /projects]
+    end
+    subgraph Support[Донат]
+        S1[DonationScreen]
+        S2[POST /support]
+    end
+    F1 --> F2
+    C1 --> C2 --> C3
+    S1 --> S2
+        </pre>
+      </div>
+    </section>
+
+    <section id="diagram-6" data-filename="06-roli-polzovatelej">
+      <h2>6. Роли пользователей</h2>
+      <div class="section-actions">
+        <button type="button" class="secondary btn-section-png" data-target="diagram-6">Скачать эту схему (PNG)</button>
+      </div>
+      <div class="mermaid-wrap" data-export-target>
+        <pre class="mermaid">
+flowchart LR
+    GUEST[Гость] --> USER[Пользователь]
+    USER --> CREATOR[Создатель]
+    USER --> SUPPORTER[Поддержавший]
+    USER --> ADMIN[Админ]
+        </pre>
+      </div>
+    </section>
+
+    <section id="section-tables">
+      <h2>7. Структура lib/ и API</h2>
+      <table>
+        <thead>
+          <tr><th>Слой</th><th>Папка</th><th>Назначение</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>UI</td><td><code>lib/screens/</code></td><td>Экраны</td></tr>
+          <tr><td>Состояние</td><td><code>lib/providers/</code></td><td>Provider</td></tr>
+          <tr><td>API</td><td><code>lib/services/</code></td><td>Dio</td></tr>
+          <tr><td>Модели</td><td><code>lib/models/</code></td><td>User, Project</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer>JamikiFund · docs/jamikifund-mobile-architecture.html</footer>
+  </main>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "base",
+      themeVariables: {
+        background: "#ffffff",
+        primaryColor: "#e8f4f8",
+        primaryTextColor: "#1a1a1a",
+        primaryBorderColor: "#003650",
+        lineColor: "#003650",
+        secondaryColor: "#f5f5f5",
+        tertiaryColor: "#ffffff",
+        mainBkg: "#ffffff",
+        clusterBkg: "#fafafa",
+        edgeLabelBackground: "#ffffff"
+      },
+      flowchart: { htmlLabels: true, curve: "basis" },
+      securityLevel: "loose"
+    });
+
+    const statusEl = document.getElementById("status-msg");
+    const selectEl = document.getElementById("diagram-select");
+    const mainBtn = document.getElementById("btn-download-png");
+
+    function setStatus(text, type) {
+      statusEl.textContent = text || "";
+      statusEl.className = "status-msg" + (type ? " " + type : "");
+    }
+
+    function waitForDiagram(sectionId, timeoutMs) {
+      return new Promise(function (resolve, reject) {
+        const section = document.getElementById(sectionId);
+        if (!section) {
+          reject(new Error("Схема не найдена"));
+          return;
+        }
+        const start = Date.now();
+        (function tick() {
+          const target = section.querySelector("[data-export-target]");
+          const svg = target && target.querySelector("svg");
+          if (svg && svg.getBBox().width > 0) {
+            resolve({ section: section, target: target });
+            return;
+          }
+          if (Date.now() - start > timeoutMs) {
+            reject(new Error("Диаграмма ещё не готова. Подождите и повторите."));
+            return;
+          }
+          requestAnimationFrame(tick);
+        })();
+      });
+    }
+
+    async function exportSectionToPng(sectionId) {
+      const { section, target } = await waitForDiagram(sectionId, 15000);
+      const baseName = section.getAttribute("data-filename") || sectionId;
+
+      const canvas = await html2canvas(target, {
+        backgroundColor: "#ffffff",
+        scale: 2,
+        useCORS: true,
+        logging: false,
+        scrollX: 0,
+        scrollY: -window.scrollY
+      });
+
+      return new Promise(function (resolve, reject) {
+        canvas.toBlob(function (blob) {
+          if (!blob) {
+            reject(new Error("Не удалось создать PNG"));
+            return;
+          }
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = baseName + ".png";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          resolve(baseName + ".png");
+        }, "image/png");
+      });
+    }
+
+    async function downloadSelectedPng(sectionId) {
+      mainBtn.disabled = true;
+      document.querySelectorAll(".btn-section-png").forEach(function (b) {
+        b.disabled = true;
+      });
+      setStatus("Создание PNG…", "");
+
+      try {
+        const filename = await exportSectionToPng(sectionId);
+        setStatus("Сохранено: " + filename, "ok");
+      } catch (err) {
+        setStatus(err.message || String(err), "error");
+      } finally {
+        mainBtn.disabled = false;
+        document.querySelectorAll(".btn-section-png").forEach(function (b) {
+          b.disabled = false;
+        });
+      }
+    }
+
+    document.getElementById("btn-download-png").addEventListener("click", function () {
+      downloadSelectedPng(selectEl.value);
+    });
+
+    document.getElementById("btn-print-pdf").addEventListener("click", function () {
+      window.print();
+    });
+
+    document.querySelectorAll(".btn-section-png").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const id = btn.getAttribute("data-target");
+        if (id) {
+          selectEl.value = id;
+          downloadSelectedPng(id);
+        }
+      });
+    });
+
+    selectEl.addEventListener("change", function () {
+      const section = document.getElementById(selectEl.value);
+      if (section) {
+        section.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+
+    window.addEventListener("load", function () {
+      setTimeout(function () {
+        setStatus("Диаграммы готовы к экспорту в PNG.", "ok");
+      }, 2500);
+    });
+  </script>
+</body>
+</html>

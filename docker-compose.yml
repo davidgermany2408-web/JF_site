@@ -1,4 +1,66 @@
+version: '3.8'
 
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: jamikifund-postgres
+    environment:
+      POSTGRES_USER: jamikifund
+      POSTGRES_PASSWORD: jamikifund
+      POSTGRES_DB: jamikifund
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jamikifund"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
+  redis:
+    image: redis:7-alpine
+    container_name: jamikifund-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: jamikifund-backend
+    environment:
+      - ENVIRONMENT=development
+      - DEBUG=true
+      - DATABASE_URL=postgresql://jamikifund:jamikifund@postgres:5432/jamikifund
+      - REDIS_URL=redis://redis:6379/0
+      - JWT_SECRET_KEY=dev-secret-key-change-in-production-min-32-chars
+      - ALLOWED_ORIGINS=*
+      - EMAIL_ENABLED=false
+      - FRONTEND_URL=http://localhost:3000
+      - UPLOAD_DIR=/app/backend/uploads
+    volumes:
+      # Mount source code for hot reload in development
+      - ./backend:/app/backend
+      # Mount uploads directory to persist files
+      - uploads_data:/app/backend/uploads
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 
+volumes:
+  postgres_data:
+  redis_data:
+  uploads_data:

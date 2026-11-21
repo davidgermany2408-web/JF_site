@@ -1,0 +1,89 @@
+@startuml jamikifund-deployment-diagram
+' Кириллица: запускайте с -charset UTF-8 или используйте .svg файл
+title Диаграмма развёртывания системы JamikiFund
+
+skinparam backgroundColor #F2F2F2
+skinparam shadowing true
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 11
+skinparam ArrowColor #222222
+skinparam ArrowThickness 1.5
+skinparam linetype ortho
+
+skinparam node {
+  BackgroundColor #E8DCC8
+  BorderColor #333333
+}
+skinparam frame {
+  BackgroundColor #D4E8F7
+  BorderColor #2A5A7A
+}
+skinparam artifact {
+  BackgroundColor #E8F5E9
+  BorderColor #4A7A4A
+}
+
+' --- Серверы (слева) ---
+
+node "Сервер базы данных (x64)" as db_srv {
+  frame "«executionEnvironment»\nОС Ubuntu Server 22.04 LTS (x64)" as db_os {
+    frame "«executionEnvironment»\nСУБД PostgreSQL 16 (x64)" as db_pg {
+      artifact "jamikifund schema" as db_art
+    }
+  }
+}
+
+node "Сервер приложений (x64)" as app_srv {
+  frame "«executionEnvironment»\nОС Linux Docker image (x64)" as app_os {
+    frame "«executionEnvironment»\nПлатформа Python 3.11 LTS (x64)" as app_py {
+      frame "«executionEnvironment»\nФреймворк FastAPI 0.95 (x64)" as app_fw {
+        artifact "main.py" as main_art
+      }
+    }
+  }
+}
+
+node "Маршрутизатор" as router
+
+node "Интернет-канал" as internet
+
+node "Устройство администратора" as admin_dev {
+  frame "«executionEnvironment»\nFlutter 3.5 · jamiki_fund" as adm_env {
+    artifact "jamiki_fund.apk" as adm_apk
+  }
+}
+
+node "Устройство авторизованного\nпользователя" as user_ok {
+  frame "«executionEnvironment»\nFlutter 3.5 · jamiki_fund" as ok_env {
+    artifact "jamiki_fund.apk" as ok_apk
+  }
+}
+
+node "Устройство неавторизованного\nпользователя" as user_no {
+  frame "«executionEnvironment»\nFlutter 3.5 · jamiki_fund" as no_env {
+    artifact "jamiki_fund.apk" as no_apk
+  }
+}
+
+node "Firebase Cloud Messaging" as firebase
+
+' --- Связи ---
+
+db_srv -right-> router : PostgreSQL\nClient/Server protocol
+app_srv -right-> router : https,\nPostgreSQL Client/Server protocol
+admin_dev -down-> router : https
+router -right-> internet : https
+internet -down-> user_ok : https
+internet -down-> user_no : https
+internet -right-> firebase : https
+
+' --- Порядок на схеме (как на фото) ---
+
+db_srv -[hidden]down- app_srv
+router -[hidden]right- internet
+admin_dev -[hidden]up- router
+user_ok -[hidden]right- user_no
+firebase -[hidden]down- internet
+
+@enduml

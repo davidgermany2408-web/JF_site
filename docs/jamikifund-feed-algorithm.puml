@@ -1,0 +1,77 @@
+@startuml jamikifund-feed-algorithm
+'==============================================================================
+' JamikiFund — алгоритм формирования и отображения ленты проектов
+' (FeedScreen · блок-схема)
+'
+' https://www.plantuml.com/plantuml/uml/ → Export PNG
+'==============================================================================
+
+title Алгоритм формирования и отображения ленты проектов
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam ArrowColor #1A1A1A
+skinparam ArrowThickness 2
+skinparam ActivityBorderColor #333333
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityDiamondBackgroundColor #FFFFFF
+skinparam ActivityDiamondBorderColor #333333
+skinparam ActivityStartColor #333333
+skinparam ActivityEndColor #333333
+
+start
+
+:Открытие вкладки «Лента»\n**(FeedScreen.initState)**;
+
+:Запрос к серверу\n**GET /api/v1/projects**\n(ProjectProvider.loadProjects);
+
+if (Данные получены?) then (да)
+else (нет)
+  :Показать ошибку\nи кнопку **«Повторить»**;
+  stop
+endif
+
+if (Список projects не пуст?) then (да)
+else (нет)
+  :Сообщение **«Нет проектов»**;
+  stop
+endif
+
+:Фильтрация проектов:\n**isPublished = true**\n**moderationStatus = approved**;
+
+if (После фильтра есть проекты?) then (да)
+else (нет)
+  :**«Нет опубликованных проектов»**;
+  stop
+endif
+
+:Формирование списка\n**publishedProjects**;
+
+:Предзагрузка видео\n(текущий + 2 следующих,\nVideoCacheService);
+
+:Запуск воспроизведения\nпервого проекта;
+
+repeat
+  :**A1** — отображение карточки\nв вертикальном **PageView**;
+  :Показ видео или изображения,\nназвание, прогресс, лайк,\nкомментарии, донат;
+  if (Свайп на другой проект?) then (да)
+    :Пауза предыдущего видео;
+    :Обновление **currentIndex**;
+    :Предзагрузка соседних видео;
+    :Воспроизведение текущего видео;
+  else (нет)
+  endif
+  if (Pull-to-refresh?) then (да)
+    :Повторный **loadProjects()**;
+  else (нет)
+  endif
+repeat while (Пользователь на вкладке «Лента»?) is (да)
+-> нет;
+
+:При уходе с вкладки:\n**pauseAllVideos()**;
+
+stop
+
+@enduml

@@ -62,3 +62,6 @@ uploads/
 # Logs
 *.log
 logs/
+
+# Docs tooling
+docs/plantuml.jar

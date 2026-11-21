@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Алгоритм формирования и отображения ленты проектов — JamikiFund</title>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #fff;
+      font-family: "Times New Roman", Times, serif;
+      color: #000;
+    }
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: #fff;
+      border-bottom: 1px solid #ddd;
+      padding: 14px 24px;
+      font-family: "Segoe UI", sans-serif;
+    }
+    .toolbar h1 { margin: 0 0 8px; font-size: 1.05rem; }
+    .toolbar p { margin: 0 0 10px; font-size: 13px; color: #444; }
+    button {
+      background: #111;
+      color: #fff;
+      border: none;
+      padding: 9px 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button:disabled { opacity: 0.5; }
+    .status-msg { margin-top: 8px; font-size: 12px; font-family: "Segoe UI", sans-serif; }
+    .status-msg.ok { color: #0a6b4a; }
+    .status-msg.error { color: #b00020; }
+    main {
+      display: flex;
+      justify-content: center;
+      padding: 28px 16px 48px;
+    }
+    .diagram-page {
+      background: #fff;
+      padding: 24px 48px 40px;
+      border: 1px solid #ccc;
+    }
+    .figure-title {
+      text-align: center;
+      font-size: 15px;
+      font-weight: bold;
+      margin: 0 0 28px;
+    }
+    .flowchart {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 520px;
+      margin: 0 auto;
+    }
+    .flow-node {
+      position: relative;
+      text-align: center;
+      font-size: 14px;
+      line-height: 1.35;
+      z-index: 1;
+    }
+    .oval {
+      border: 2px solid #000;
+      border-radius: 50%;
+      padding: 14px 36px;
+      min-width: 120px;
+      background: #fff;
+    }
+    .rect {
+      border: 2px solid #000;
+      padding: 12px 18px;
+      width: 340px;
+      background: #fff;
+    }
+    .hex {
+      border: 2px solid #000;
+      padding: 14px 28px;
+      width: 300px;
+      background: #fff;
+      clip-path: polygon(8% 0%, 92% 0%, 100% 50%, 92% 100%, 8% 100%, 0% 50%);
+    }
+    .hex-label {
+      font-weight: bold;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+    .arrow-down {
+      width: 2px;
+      height: 28px;
+      background: #000;
+      position: relative;
+    }
+    .arrow-down::after {
+      content: "";
+      position: absolute;
+      bottom: -1px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-top: 9px solid #000;
+    }
+    .decision-block {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      grid-template-rows: auto auto auto;
+      align-items: center;
+      width: 100%;
+      max-width: 520px;
+      margin: 4px 0;
+    }
+    .diamond-cell {
+      grid-column: 2;
+      grid-row: 1;
+      display: flex;
+      justify-content: center;
+    }
+    .diamond {
+      width: 130px;
+      height: 130px;
+      border: 2px solid #000;
+      transform: rotate(45deg);
+      background: #fff;
+    }
+    .diamond-text {
+      position: absolute;
+      width: 160px;
+      text-align: center;
+      font-size: 13px;
+      line-height: 1.3;
+      padding: 8px;
+    }
+    .diamond-wrap {
+      position: relative;
+      width: 160px;
+      height: 130px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .branch-yes {
+      grid-column: 2;
+      grid-row: 2;
+      text-align: center;
+      font-size: 13px;
+      padding: 6px 0;
+    }
+    .branch-no-wrap {
+      grid-column: 3;
+      grid-row: 1 / span 3;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      padding-left: 12px;
+      margin-top: 20px;
+    }
+    .branch-label {
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+    .arrow-right {
+      width: 40px;
+      height: 2px;
+      background: #000;
+      position: relative;
+      margin: 8px 0 8px 4px;
+    }
+    .arrow-right::after {
+      content: "";
+      position: absolute;
+      right: -1px;
+      top: 50%;
+      transform: translateY(-50%);
+      border-top: 5px solid transparent;
+      border-bottom: 5px solid transparent;
+      border-left: 8px solid #000;
+    }
+    .arrow-left-down {
+      width: 2px;
+      height: 24px;
+      background: #000;
+      margin-left: 20px;
+      position: relative;
+    }
+    .arrow-left-down::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 8px solid #000;
+    }
+    .merge-line {
+      width: 2px;
+      height: 20px;
+      background: #000;
+    }
+    .loop-section {
+      border: 2px dashed #666;
+      padding: 20px 16px 16px;
+      width: 380px;
+      margin: 8px 0;
+      background: #fff;
+    }
+    .loop-tag {
+      font-weight: bold;
+      font-size: 13px;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+    .side-note {
+      font-size: 11px;
+      color: #333;
+      font-style: italic;
+      margin-top: 6px;
+      text-align: center;
+    }
+    .connector-merge {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    @media print { .toolbar { display: none; } }
+  </style>
+</head>
+<body>
+  <header class="toolbar">
+    <h1>JamikiFund — алгоритм ленты проектов</h1>
+    <p>Блок-схема · FeedScreen · формирование и отображение ленты</p>
+    <button type="button" id="btn-download-png">Скачать PNG</button>
+    <p id="status-msg" class="status-msg"></p>
+  </header>
+
+  <main>
+    <section id="diagram-feed">
+      <div class="diagram-page" data-export-target>
+        <p class="figure-title">Алгоритм формирования и отображения ленты проектов</p>
+
+        <div class="flowchart">
+          <!-- Начало -->
+          <div class="flow-node oval">Начало</div>
+          <div class="arrow-down"></div>
+
+          <div class="flow-node rect">Открытие вкладки «Лента»<br/>(инициализация FeedScreen)</div>
+          <div class="arrow-down"></div>
+
+          <div class="flow-node rect">Запрос к серверу:<br/>GET /api/v1/projects</div>
+          <div class="arrow-down"></div>
+
+          <!-- Решение 1 -->
+          <div class="decision-block">
+            <div class="diamond-cell">
+              <div class="diamond-wrap">
+                <div class="diamond"></div>
+                <div class="diamond-text">Данные<br/>получены?</div>
+              </div>
+            </div>
+            <div class="branch-no-wrap">
+              <span class="branch-label">Нет</span>
+              <div class="arrow-right"></div>
+              <div class="flow-node rect" style="width:200px;padding:10px;">Показать ошибку<br/>и кнопку «Повторить»</div>
+            </div>
+            <div class="branch-yes">Да &#8595;</div>
+          </div>
+          <div class="arrow-down"></div>
+
+          <!-- Решение 2 -->
+          <div class="decision-block">
+            <div class="diamond-cell">
+              <div class="diamond-wrap">
+                <div class="diamond"></div>
+                <div class="diamond-text">Список<br/>проектов<br/>не пуст?</div>
+              </div>
+            </div>
+            <div class="branch-no-wrap">
+              <span class="branch-label">Нет</span>
+              <div class="arrow-right"></div>
+              <div class="flow-node rect" style="width:200px;padding:10px;">Сообщение<br/>«Нет проектов»</div>
+            </div>
+            <div class="branch-yes">Да &#8595;</div>
+          </div>
+          <div class="arrow-down"></div>
+
+          <div class="flow-node rect">Фильтрация проектов:<br/>isPublished = true,<br/>moderationStatus = «approved»</div>
+          <div class="arrow-down"></div>
+
+          <!-- Решение 3 -->
+          <div class="decision-block">
+            <div class="diamond-cell">
+              <div class="diamond-wrap">
+                <div class="diamond"></div>
+                <div class="diamond-text">После фильтра<br/>есть проекты?</div>
+              </div>
+            </div>
+            <div class="branch-no-wrap">
+              <span class="branch-label">Нет</span>
+              <div class="arrow-right"></div>
+              <div class="flow-node rect" style="width:220px;padding:10px;">«Нет опубликованных<br/>проектов»</div>
+            </div>
+            <div class="branch-yes">Да &#8595;</div>
+          </div>
+          <div class="arrow-down"></div>
+
+          <div class="flow-node rect">Формирование списка<br/>publishedProjects</div>
+          <div class="arrow-down"></div>
+
+          <div class="flow-node rect">Предзагрузка видео<br/>(текущий + 2 следующих)</div>
+          <div class="arrow-down"></div>
+
+          <div class="flow-node rect">Запуск воспроизведения<br/>первого проекта в ленте</div>
+          <div class="arrow-down"></div>
+
+          <!-- Цикл A1 -->
+          <div class="flow-node hex">
+            <div class="hex-label">A1</div>
+            Цикл просмотра ленты<br/>(вертикальный PageView)
+          </div>
+          <div class="arrow-down"></div>
+
+          <div class="loop-section">
+            <p class="loop-tag">Тело цикла (при каждом проекте / свайпе)</p>
+            <div class="flow-node rect" style="width:100%;margin:0 auto 12px;">Остановка видео<br/>предыдущего проекта</div>
+            <div class="arrow-down" style="height:20px;margin:0 auto;"></div>
+            <div class="flow-node rect" style="width:100%;margin:0 auto 12px;">Обновление индекса<br/>текущего проекта</div>
+            <div class="arrow-down" style="height:20px;margin:0 auto;"></div>
+            <div class="flow-node rect" style="width:100%;margin:0 auto 12px;">Предзагрузка соседних<br/>видео (VideoCacheService)</div>
+            <div class="arrow-down" style="height:20px;margin:0 auto;"></div>
+            <div class="flow-node rect" style="width:100%;margin:0 auto 12px;">Воспроизведение видео<br/>или показ изображения проекта</div>
+            <div class="arrow-down" style="height:20px;margin:0 auto;"></div>
+            <div class="flow-node rect" style="width:100%;margin:0 auto;">Отображение карточки:<br/>название, прогресс сбора,<br/>лайк, комментарии, донат</div>
+            <p class="side-note">Свайп вверх/вниз → повтор цикла A1</p>
+            <p class="side-note">Потянуть вниз → обновление списка (loadProjects)</p>
+          </div>
+
+          <div class="arrow-down"></div>
+          <div class="flow-node rect">При уходе с вкладки —<br/>остановка всех видео (pauseAllVideos)</div>
+          <div class="arrow-down"></div>
+
+          <div class="flow-node oval">Конец</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var statusEl = document.getElementById("status-msg");
+      var btn = document.getElementById("btn-download-png");
+
+      function setStatus(t, type) {
+        statusEl.textContent = t || "";
+        statusEl.className = "status-msg" + (type ? " " + type : "");
+      }
+
+      btn.addEventListener("click", async function () {
+        var target = document.querySelector("[data-export-target]");
+        btn.disabled = true;
+        setStatus("Создание PNG…", "");
+        try {
+          var canvas = await html2canvas(target, {
+            backgroundColor: "#ffffff",
+            scale: 2,
+            useCORS: true,
+            logging: false
+          });
+          await new Promise(function (res, rej) {
+            canvas.toBlob(function (blob) {
+              if (!blob) { rej(new Error("Ошибка PNG")); return; }
+              var a = document.createElement("a");
+              a.href = URL.createObjectURL(blob);
+              a.download = "algoritm-lenty-proektov.png";
+              a.click();
+              URL.revokeObjectURL(a.href);
+              res();
+            }, "image/png");
+          });
+          setStatus("Сохранено: algoritm-lenty-proektov.png", "ok");
+        } catch (e) {
+          setStatus(e.message || String(e), "error");
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      window.addEventListener("load", function () {
+        setStatus("Готово к экспорту.", "ok");
+      });
+    })();
+  </script>
+</body>
+</html>

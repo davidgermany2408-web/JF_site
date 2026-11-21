@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 1320" width="680" height="1320" font-family="Segoe UI, Arial, sans-serif">
+        <defs>
+          <!-- значок пакета в правом верхнем углу -->
+          <symbol id="pkg-tab" viewBox="0 0 22 16">
+            <rect x="2" y="5" width="18" height="10" fill="#fff" stroke="#444" stroke-width="0.9"/>
+            <rect x="2" y="1" width="11" height="5" fill="#fff" stroke="#444" stroke-width="0.9"/>
+          </symbol>
+          <!-- золотой шарик lollipop (provided) -->
+          <symbol id="ball" overflow="visible" viewBox="-7 -7 14 14">
+            <circle cx="0" cy="0" r="6" fill="#E0B070" stroke="#222" stroke-width="1"/>
+          </symbol>
+          <!-- сокет ⊃ (required interface) -->
+          <symbol id="socket" overflow="visible" viewBox="-10 -10 20 20">
+            <path d="M -8,-7 A 8,8 0 0,0 -8,7" fill="none" stroke="#222" stroke-width="1.3"/>
+          </symbol>
+          <marker id="arr-open" markerWidth="11" markerHeight="11" refX="10" refY="5.5" orient="auto">
+            <path d="M0,0 L11,5.5 L0,11" fill="none" stroke="#222" stroke-width="1.2"/>
+          </marker>
+        </defs>
+
+        <text x="340" y="28" text-anchor="middle" font-size="14" font-weight="bold" fill="#111">
+          Диаграмма компонентов мобильной системы JamikiFund
+        </text>
+
+        <!-- ================== VIEW PACKAGE ================== -->
+        <rect x="30" y="55" width="620" height="600" rx="6" ry="6"
+              fill="#F8DEDE" stroke="#A05050" stroke-width="1.4"/>
+        <rect x="30" y="55" width="620" height="32" rx="6" ry="6"
+              fill="#F0BABA" stroke="#A05050" stroke-width="1.4"/>
+        <text x="340" y="77" text-anchor="middle" font-size="14" font-weight="bold" fill="#5C2020">View</text>
+        <use href="#pkg-tab" x="618" y="60" width="22" height="16"/>
+
+        <!-- Профиль пользователя -->
+        <g>
+          <rect x="60" y="115" width="240" height="60" rx="2" fill="#FCEAEA" stroke="#222" stroke-width="1.2"/>
+          <use href="#pkg-tab" x="278" y="118" width="18" height="14"/>
+          <text x="180" y="142" text-anchor="middle" font-size="12" font-weight="bold">Профиль</text>
+          <text x="180" y="160" text-anchor="middle" font-size="12" font-weight="bold">пользователя</text>
+        </g>
+
+        <!-- Управление проектами -->
+        <g>
+          <rect x="380" y="105" width="240" height="80" rx="2" fill="#FCEAEA" stroke="#222" stroke-width="1.2"/>
+          <use href="#pkg-tab" x="598" y="108" width="18" height="14"/>
+          <text x="500" y="128" text-anchor="middle" font-size="12" font-weight="bold">Управление проектами</text>
+          <text x="500" y="146" text-anchor="middle" font-size="11">(создание, редактирование,</text>
+          <text x="500" y="162" text-anchor="middle" font-size="11">удаление)</text>
+        </g>
+
+        <!-- Лента проектов -->
+        <g>
+          <rect x="60" y="205" width="240" height="70" rx="2" fill="#FCEAEA" stroke="#222" stroke-width="1.2"/>
+          <use href="#pkg-tab" x="278" y="208" width="18" height="14"/>
+          <text x="180" y="230" text-anchor="middle" font-size="12" font-weight="bold">Лента и просмотр</text>
+          <text x="180" y="248" text-anchor="middle" font-size="12" font-weight="bold">проектов</text>
+        </g>
+
+        <!-- Поиск и фильтрация -->
+        <g>
+          <rect x="380" y="205" width="240" height="70" rx="2" fill="#FCEAEA" stroke="#222" stroke-width="1.2"/>
+          <use href="#pkg-tab" x="598" y="208" width="18" height="14"/>
+          <text x="500" y="230" text-anchor="middle" font-size="12" font-weight="bold">Поиск и фильтрация</text>
+          <text x="500" y="248" text-anchor="middle" font-size="12" font-weight="bold">проектов</text>
+        </g>
+
+        <!-- Оформление поддержки -->
+        <g>
+          <rect x="60" y="305" width="240" height="80" rx="2" fill="#FCEAEA" stroke="#222" stroke-width="1.2"/>
+          <use href="#pkg-tab" x="278" y="308" width="18" height="14"/>
+          <text x="180" y="328" text-anchor="middle" font-size="12" font-weight="bold">Оформление поддержки</text>
+          <text x="180" y="346" text-anchor="middle" font-size="11">(донат) и история</text>
+          <text x="180" y="362" text-anchor="middle" font-size="11">платежей</text>
+        </g>
+
+        <!-- Комментарии -->
+        <g>
+          <rect x="380" y="305" width="240" height="80" rx="2" fill="#FCEAEA" stroke="#222" stroke-width="1.2"/>
+          <use href="#pkg-tab" x="598" y="308" width="18" height="14"/>
+          <text x="500" y="328" text-anchor="middle" font-size="12" font-weight="bold">Комментарии</text>
+          <text x="500" y="346" text-anchor="middle" font-size="11">и обсуждения</text>
+          <text x="500" y="362" text-anchor="middle" font-size="11">проектов</text>
+        </g>
+
+        <!-- Авторизация и регистрация -->
+        <g>
+          <rect x="60" y="415" width="240" height="100" rx="2" fill="#FCEAEA" stroke="#222" stroke-width="1.2"/>
+          <use href="#pkg-tab" x="278" y="418" width="18" height="14"/>
+          <text x="180" y="438" text-anchor="middle" font-size="12" font-weight="bold">Авторизация,</text>
+          <text x="180" y="456" text-anchor="middle" font-size="12" font-weight="bold">регистрация и</text>
+          <text x="180" y="474" text-anchor="middle" font-size="12" font-weight="bold">восстановление</text>
+          <text x="180" y="492" text-anchor="middle" font-size="11">пароля</text>
+        </g>
+
+        <!-- Админ-панель -->
+        <g>
+          <rect x="380" y="415" width="240" height="100" rx="2" fill="#FCEAEA" stroke="#222" stroke-width="1.2"/>
+          <use href="#pkg-tab" x="598" y="418" width="18" height="14"/>
+          <text x="500" y="438" text-anchor="middle" font-size="12" font-weight="bold">Админ-панель:</text>
+          <text x="500" y="456" text-anchor="middle" font-size="12" font-weight="bold">модерация проектов</text>
+          <text x="500" y="474" text-anchor="middle" font-size="12" font-weight="bold">и пользователей</text>
+        </g>
+
+        <!-- Уведомления (push) -->
+        <g>
+          <rect x="220" y="540" width="240" height="80" rx="2" fill="#FCEAEA" stroke="#222" stroke-width="1.2"/>
+          <use href="#pkg-tab" x="438" y="543" width="18" height="14"/>
+          <text x="340" y="566" text-anchor="middle" font-size="12" font-weight="bold">Уведомления</text>
+          <text x="340" y="584" text-anchor="middle" font-size="11">(push) о поддержке,</text>
+          <text x="340" y="600" text-anchor="middle" font-size="11">комментариях, статусе</text>
+        </g>
+
+        <!-- ================== CONTROLLER PACKAGE ================== -->
+        <rect x="30" y="700" width="620" height="320" rx="6" ry="6"
+              fill="#F5CDCD" stroke="#A05050" stroke-width="1.4"/>
+        <rect x="30" y="700" width="620" height="32" rx="6" ry="6"
+              fill="#E8A8A8" stroke="#A05050" stroke-width="1.4"/>
+        <text x="340" y="722" text-anchor="middle" font-size="14" font-weight="bold" fill="#5C2020">Controller</text>
+        <use href="#pkg-tab" x="618" y="705" width="22" height="16"/>
+
+        <!-- UserController -->
+        <g>
+          <rect x="80" y="800" width="200" height="70" rx="2" fill="#FCEAEA" stroke="#222" stroke-width="1.2"/>
+          <use href="#pkg-tab" x="258" y="803" width="18" height="14"/>
+          <text x="180" y="830" text-anchor="middle" font-size="13" font-weight="bold">UserController</text>
+          <text x="180" y="850" text-anchor="middle" font-size="10">auth · профиль · проекты ·</text>
+          <text x="180" y="862" text-anchor="middle" font-size="10">донаты · комментарии</text>
+        </g>
+
+        <!-- AdminController -->
+        <g>
+          <rect x="400" y="800" width="200" height="70" rx="2" fill="#FCEAEA" stroke="#222" stroke-width="1.2"/>
+          <use href="#pkg-tab" x="578" y="803" width="18" height="14"/>
+          <text x="500" y="830" text-anchor="middle" font-size="13" font-weight="bold">AdminController</text>
+          <text x="500" y="850" text-anchor="middle" font-size="10">модерация · одобрение ·</text>
+          <text x="500" y="862" text-anchor="middle" font-size="10">блокировка</text>
+        </g>
+
+        <!-- DataBaseController -->
+        <g>
+          <rect x="240" y="940" width="200" height="60" rx="2" fill="#FCEAEA" stroke="#222" stroke-width="1.2"/>
+          <use href="#pkg-tab" x="418" y="943" width="18" height="14"/>
+          <text x="340" y="967" text-anchor="middle" font-size="13" font-weight="bold">DataBaseController</text>
+          <text x="340" y="985" text-anchor="middle" font-size="10">FastAPI · SQLAlchemy</text>
+        </g>
+        <text x="340" y="1010" text-anchor="middle" font-size="11" fill="#5C2020">Запрос к БД</text>
+
+        <!-- ================== PostgreSQL ================== -->
+        <g>
+          <rect x="240" y="1070" width="200" height="60" rx="2" fill="#FCEAEA" stroke="#222" stroke-width="1.2"/>
+          <use href="#pkg-tab" x="418" y="1073" width="18" height="14"/>
+          <text x="340" y="1098" text-anchor="middle" font-size="13" font-weight="bold">PostgreSQL 16</text>
+          <text x="340" y="1114" text-anchor="middle" font-size="10">users · projects · donations · comments</text>
+        </g>
+
+        <!-- ================== «process» Database ================== -->
+        <g>
+          <rect x="240" y="1180" width="200" height="70" rx="2" fill="#FCEAEA" stroke="#222" stroke-width="1.2"/>
+          <use href="#pkg-tab" x="418" y="1183" width="18" height="14"/>
+          <text x="340" y="1208" text-anchor="middle" font-size="11" font-style="italic">«process»</text>
+          <text x="340" y="1228" text-anchor="middle" font-size="13" font-weight="bold">Database</text>
+        </g>
+
+        <!-- ================== СВЯЗИ View -> Controller ================== -->
+        <g fill="none" stroke="#222" stroke-width="1.3">
+          <!-- Профиль -> UserController -->
+          <path d="M 180 175 L 180 760 L 130 760 L 130 800"/>
+          <!-- Лента -> UserController -->
+          <path d="M 180 275 L 180 285 L 50 285 L 50 770 L 150 770 L 150 800"/>
+          <!-- Поддержка -> UserController -->
+          <path d="M 180 385 L 180 395 L 45 395 L 45 780 L 170 780 L 170 800"/>
+          <!-- Авторизация -> UserController -->
+          <path d="M 180 515 L 180 765 L 200 765 L 200 800"/>
+          <!-- Управление -> UserController -->
+          <path d="M 500 185 L 500 195 L 660 195 L 660 760 L 230 760 L 230 800"/>
+          <!-- Поиск -> UserController -->
+          <path d="M 500 275 L 500 285 L 665 285 L 665 770 L 250 770 L 250 800"/>
+          <!-- Комментарии -> UserController -->
+          <path d="M 500 385 L 500 395 L 670 395 L 670 780 L 260 780 L 260 800"/>
+          <!-- Уведомления -> UserController -->
+          <path d="M 340 620 L 340 660 L 215 660 L 215 800"/>
+          <!-- Админ -> AdminController -->
+          <path d="M 500 515 L 500 800"/>
+        </g>
+
+        <!-- Шарики на UserController/AdminController (provided interfaces) -->
+        <use href="#ball" x="130" y="800"/>
+        <use href="#ball" x="150" y="800"/>
+        <use href="#ball" x="170" y="800"/>
+        <use href="#ball" x="200" y="800"/>
+        <use href="#ball" x="215" y="800"/>
+        <use href="#ball" x="230" y="800"/>
+        <use href="#ball" x="250" y="800"/>
+        <use href="#ball" x="260" y="800"/>
+        <use href="#ball" x="500" y="800"/>
+
+        <!-- Сокеты ⊃ возле View компонентов (required interfaces) -->
+        <g fill="none" stroke="#222" stroke-width="1.2">
+          <!-- сокет рядом с границей View, на пути линии -->
+          <path d="M 174 690 A 6 6 0 0 1 186 690"/>
+          <path d="M 44 660 A 6 6 0 0 1 56 660"/>
+          <path d="M 39 680 A 6 6 0 0 1 51 680"/>
+          <path d="M 194 690 A 6 6 0 0 1 206 690"/>
+          <path d="M 654 660 A 6 6 0 0 1 666 660"/>
+          <path d="M 659 680 A 6 6 0 0 1 671 680"/>
+          <path d="M 664 690 A 6 6 0 0 1 676 690"/>
+          <path d="M 209 690 A 6 6 0 0 1 221 690"/>
+          <path d="M 494 690 A 6 6 0 0 1 506 690"/>
+        </g>
+
+        <!-- ================== Controllers -> DataBaseController ================== -->
+        <g fill="none" stroke="#222" stroke-width="1.3">
+          <path d="M 180 870 L 180 910 L 320 910 L 320 940"/>
+          <path d="M 500 870 L 500 910 L 360 910 L 360 940"/>
+        </g>
+        <use href="#ball" x="320" y="940"/>
+        <use href="#ball" x="360" y="940"/>
+        <g fill="none" stroke="#222" stroke-width="1.2">
+          <path d="M 174 900 A 6 6 0 0 1 186 900"/>
+          <path d="M 494 900 A 6 6 0 0 1 506 900"/>
+        </g>
+
+        <!-- ================== DataBaseController -> PostgreSQL ================== -->
+        <g fill="none" stroke="#222" stroke-width="1.3">
+          <path d="M 340 1000 L 340 1070"/>
+        </g>
+        <use href="#ball" x="340" y="1070"/>
+        <g fill="none" stroke="#222" stroke-width="1.2">
+          <path d="M 334 1030 A 6 6 0 0 1 346 1030"/>
+        </g>
+
+        <!-- ================== PostgreSQL -> «process» Database (dependency) ================== -->
+        <g fill="none" stroke="#222" stroke-width="1.2" stroke-dasharray="6,4" marker-end="url(#arr-open)">
+          <path d="M 340 1130 L 340 1180"/>
+        </g>
+
+        <!-- ================== Легенда ================== -->
+        <g font-size="11" fill="#222">
+          <use href="#ball" x="50" y="1290"/>
+          <text x="64" y="1294">предоставляемый интерфейс</text>
+          <path d="M 220 1284 A 6 6 0 0 1 232 1284" fill="none" stroke="#222" stroke-width="1.3"/>
+          <text x="240" y="1294">требуемый интерфейс</text>
+          <line x1="390" y1="1290" x2="430" y2="1290" stroke="#222" stroke-width="1.2" stroke-dasharray="6,4" marker-end="url(#arr-open)"/>
+          <text x="438" y="1294">зависимость (process)</text>
+        </g>
+      </svg>

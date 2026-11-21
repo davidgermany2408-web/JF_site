@@ -15,7 +15,7 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 
-from config import ALLOWED_ORIGINS, ENVIRONMENT, FRONTEND_URL, SENTRY_DSN, SENTRY_ENABLED, SENTRY_ENVIRONMENT, SENTRY_TRACES_SAMPLE_RATE
+from config import ALLOWED_ORIGINS, ENVIRONMENT, FRONTEND_URL, SENTRY_DSN, SENTRY_ENABLED, SENTRY_ENVIRONMENT, SENTRY_TRACES_SAMPLE_RATE, MAX_FILE_SIZE, ALLOWED_IMAGE_TYPES, ALLOWED_VIDEO_TYPES, UPLOAD_DIR
 from database import get_db, init_db, check_db_connection
 from middleware import global_exception_handler, validation_exception_handler, http_exception_handler
 from monitoring import MetricsMiddleware, get_metrics
@@ -31,9 +31,9 @@ from schemas import (
 from db_service import DatabaseService
 from cache_service import get_cache_service, CacheService
 from utils import hash_password, verify_password, create_jwt_token, verify_jwt_token
-from config import MAX_FILE_SIZE, ALLOWED_IMAGE_TYPES, ALLOWED_VIDEO_TYPES
 from email_service import get_email_service
 from push_service import init_push_service, send_push_to_tokens
+import aiofiles
 
 # Настройка логирования (должна быть ДО инициализации Sentry, чтобы использовать logger)
 if ENVIRONMENT == "production":
@@ -164,11 +164,24 @@ async def startup_event():
             logger.warning("Redis connection failed, caching disabled")
     except Exception as e:
         logger.warning(f"Redis connection error: {e}, continuing without cache")
-    
+
+    # Создаем директории для хранения файлов
+    try:
+        os.makedirs(UPLOAD_DIR, exist_ok=True)
+        os.makedirs(os.path.join(UPLOAD_DIR, "images"), exist_ok=True)
+        os.makedirs(os.path.join(UPLOAD_DIR, "videos"), exist_ok=True)
+        os.makedirs(os.path.join(UPLOAD_DIR, "documents"), exist_ok=True)
+        os.makedirs(os.path.join(UPLOAD_DIR, "audio"), exist_ok=True)
+        os.makedirs(os.path.join(UPLOAD_DIR, "other"), exist_ok=True)
+        logger.info(f"Upload directories created at: {UPLOAD_DIR}")
+    except Exception as e:
+        logger.error(f"Failed to create upload directories: {e}")
+        # Не падаем, просто логируем - приложение может работать без файлового хранилища
+
     logger.info("Application started successfully")
     logger.info("Metrics endpoint available at: /metrics")
     init_push_service()
-    
+
     # Логируем конфигурацию мониторинга
     if ENVIRONMENT == "production":
         if SENTRY_ENABLED:
@@ -1238,14 +1251,56 @@ async def support_project(project_id: str, donation_data: DonationCreate, db: Se
 
 # ==================== Загрузка файлов ====================
 
+# Хелпер для сохранения файла на диск
+async def save_file_to_disk(file: UploadFile, file_type: str, max_size: int) -> tuple[str, int, str]:
+    """
+    Сохраняет загруженный файл на диск.
+    Возвращает кортеж: (file_path, file_size, filename)
+    """
+    contents = await file.read()
+    if len(contents) > max_size:
+        raise HTTPException(status_code=400, detail=f"File too large. Max size: {max_size / 1024 / 1024} MB")
+
+    # Генерируем безопасное имя файла
+    filename = f"{datetime.utcnow().timestamp()}_{file.filename or 'file'}"
+    filename = "".join(c for c in filename if c.isalnum() or c in "._-")
+
+    # Определяем поддиректорию по типу файла
+    type_dirs = {
+        "image": "images",
+        "video": "videos",
+        "audio": "audio",
+        "document": "documents",
+        "other": "other"
+    }
+    subdir = type_dirs.get(file_type, "other")
+
+    # Путь для сохранения
+    file_dir = os.path.join(UPLOAD_DIR, subdir)
+    file_path = os.path.join(file_dir, filename)
+
+    # Сохраняем файл асинхронно
+    try:
+        async with aiofiles.open(file_path, 'wb') as f:
+            await f.write(contents)
+        logger.info(f"File saved to disk: {file_path}, size: {len(contents)} bytes")
+    except Exception as e:
+        logger.error(f"Error saving file to disk: {e}")
+        raise HTTPException(status_code=500, detail=f"Error saving file: {str(e)}")
+
+    # Возвращаем относительный путь (без UPLOAD_DIR) для сохранения в БД
+    relative_path = os.path.join(subdir, filename)
+    return relative_path, len(contents), filename
+
+
 @app.post("/api/v1/upload/file")
 @limiter.limit("20/hour")  # 20 загрузок в час на IP
 async def upload_file(request: Request, file: UploadFile = File(...), db: Session = Depends(get_db)):
-    """Универсальный endpoint для загрузки любых файлов в БД"""
+    """Универсальный endpoint для загрузки любых файлов на диск"""
     # Определяем тип файла по content_type
     content_type = file.content_type or "application/octet-stream"
     file_extension = os.path.splitext(file.filename or "")[1].lower()
-    
+
     # Определяем категорию файла
     file_type = None
     if content_type.startswith("image/"):
@@ -1258,125 +1313,123 @@ async def upload_file(request: Request, file: UploadFile = File(...), db: Sessio
         file_type = "document"
     else:
         file_type = "other"
-    
-    # Проверка размера файла (максимум 100 MB)
-    contents = await file.read()
+
     max_file_size = MAX_FILE_SIZE * 10  # 100 MB
-    if len(contents) > max_file_size:
-        raise HTTPException(status_code=400, detail=f"File too large. Max size: {max_file_size / 1024 / 1024} MB")
-    
-    # Сохранение в БД
-    filename = f"{datetime.utcnow().timestamp()}_{file.filename or 'file'}"
-    filename = "".join(c for c in filename if c.isalnum() or c in "._-")
-    
+
     try:
+        # Сохраняем файл на диск
+        relative_path, file_size, filename = await save_file_to_disk(file, file_type, max_file_size)
+
+        # Сохраняем метаданные в БД
         media = MediaDB(
             filename=filename,
             content_type=content_type,
             file_type=file_type,
-            file_data=contents,
-            file_size=len(contents)
+            file_path=relative_path,
+            file_size=file_size
         )
-        
+
         db.add(media)
         db.commit()
         db.refresh(media)
-        
-        logger.info(f"File uploaded to DB: {media.id}, type: {file_type}, size: {len(contents)} bytes")
+
+        logger.info(f"File uploaded: {media.id}, type: {file_type}, size: {file_size} bytes, path: {relative_path}")
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error saving file to DB: {e}")
+        logger.error(f"Error saving file: {e}")
         db.rollback()
         raise HTTPException(status_code=500, detail=f"Error saving file: {str(e)}")
-    
-    # Возвращаем URL для получения медиа из БД
+
+    # Возвращаем URL для получения медиа
     return {"url": f"/api/v1/media/{media.id}", "filename": filename, "media_id": media.id, "file_type": file_type}
 
 @app.post("/api/v1/upload/image")
 @limiter.limit("20/hour")  # 20 загрузок изображений в час
 async def upload_image(request: Request, file: UploadFile = File(...), db: Session = Depends(get_db)):
-    """Загрузить изображение в БД"""
+    """Загрузить изображение на диск"""
     if file.content_type not in ALLOWED_IMAGE_TYPES:
         raise HTTPException(status_code=400, detail="Invalid file type")
-    
-    # Проверка размера файла
-    contents = await file.read()
-    if len(contents) > MAX_FILE_SIZE:
-        raise HTTPException(status_code=400, detail="File too large")
-    
-    # Сохранение в БД
-    filename = f"{datetime.utcnow().timestamp()}_{file.filename}"
-    filename = "".join(c for c in filename if c.isalnum() or c in "._-")
-    
-    media = MediaDB(
-        filename=filename,
-        content_type=file.content_type or "image/jpeg",
-        file_type="image",
-        file_data=contents,
-        file_size=len(contents)
-    )
-    
-    db.add(media)
-    db.commit()
-    db.refresh(media)
-    
-    logger.info(f"Image uploaded to DB: {media.id}, size: {len(contents)} bytes")
-    
-    # Возвращаем URL для получения медиа из БД
+
+    try:
+        # Сохраняем файл на диск
+        relative_path, file_size, filename = await save_file_to_disk(file, "image", MAX_FILE_SIZE)
+
+        # Сохраняем метаданные в БД
+        media = MediaDB(
+            filename=filename,
+            content_type=file.content_type or "image/jpeg",
+            file_type="image",
+            file_path=relative_path,
+            file_size=file_size
+        )
+
+        db.add(media)
+        db.commit()
+        db.refresh(media)
+
+        logger.info(f"Image uploaded: {media.id}, size: {file_size} bytes, path: {relative_path}")
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error saving image: {e}")
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Error saving image: {str(e)}")
+
+    # Возвращаем URL для получения медиа
     return {"url": f"/api/v1/media/{media.id}", "filename": filename, "media_id": media.id}
 
 
 @app.post("/api/v1/upload/video")
 @limiter.limit("10/hour")  # 10 загрузок видео в час (видео больше по размеру)
 async def upload_video(request: Request, file: UploadFile = File(...), db: Session = Depends(get_db)):
-    """Загрузить видео в БД"""
+    """Загрузить видео на диск"""
     # Проверка типа файла (более гибкая проверка)
     content_type = file.content_type or ""
     file_extension = os.path.splitext(file.filename or "")[1].lower()
-    
+
     # Разрешенные типы и расширения
     allowed_types = ALLOWED_VIDEO_TYPES + ["video/*", "application/octet-stream"]
     allowed_extensions = [".mp4", ".webm", ".mov", ".avi"]
-    
+
     if content_type not in allowed_types and file_extension not in allowed_extensions:
         logger.warning(f"Video upload with content_type={content_type}, extension={file_extension}")
         # Не блокируем, если расширение правильное
         if file_extension not in allowed_extensions:
             raise HTTPException(status_code=400, detail=f"Invalid file type. Allowed: {allowed_extensions}")
-    
-    # Проверка размера файла
-    contents = await file.read()
+
     max_video_size = MAX_FILE_SIZE * 10  # 100 MB для видео
-    if len(contents) > max_video_size:
-        raise HTTPException(status_code=400, detail=f"File too large. Max size: {max_video_size / 1024 / 1024} MB")
-    
-    # Сохранение в БД
-    filename = f"{datetime.utcnow().timestamp()}_{file.filename}"
-    filename = "".join(c for c in filename if c.isalnum() or c in "._-")
-    
+
     try:
+        # Сохраняем файл на диск
+        relative_path, file_size, filename = await save_file_to_disk(file, "video", max_video_size)
+
+        # Сохраняем метаданные в БД
         media = MediaDB(
             filename=filename,
             content_type=content_type or "video/mp4",
             file_type="video",
-            file_data=contents,
-            file_size=len(contents)
+            file_path=relative_path,
+            file_size=file_size
         )
-        
+
         db.add(media)
         db.commit()
         db.refresh(media)
-        
-        logger.info(f"Video uploaded to DB: {media.id}, size: {len(contents)} bytes")
+
+        logger.info(f"Video uploaded: {media.id}, size: {file_size} bytes, path: {relative_path}")
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error saving video to DB: {e}")
+        logger.error(f"Error saving video: {e}")
         db.rollback()
         raise HTTPException(status_code=500, detail=f"Error saving video: {str(e)}")
-    
-    # Возвращаем URL для получения медиа из БД
+
+    # Возвращаем URL для получения медиа
     return {"url": f"/api/v1/media/{media.id}", "filename": filename, "media_id": media.id}
 
 
-# ==================== Получение медиа из БД ====================
+# ==================== Получение медиа с диска ====================
 
 @app.get("/api/v1/media/{media_id}")
 async def get_media(
@@ -1384,50 +1437,126 @@ async def get_media(
     range_header: Optional[str] = Header(None, alias="range"),
     db: Session = Depends(get_db)
 ):
-    """Получить медиафайл из БД с поддержкой range requests"""
+    """Получить медиафайл с диска с поддержкой range requests"""
     media = db.query(MediaDB).filter(MediaDB.id == media_id).first()
     if not media:
         raise HTTPException(status_code=404, detail="Media not found")
-    
-    file_data = media.file_data
-    file_size = len(file_data)
-    
-    # Поддержка range requests для стриминга (важно для больших видео)
-    if range_header:
-        range_match = range_header.replace('bytes=', '').split('-')
-        start = int(range_match[0]) if range_match[0] else 0
-        end = int(range_match[1]) if range_match[1] else file_size - 1
-        
-        if start >= file_size or end >= file_size:
-            raise HTTPException(status_code=416, detail="Range not satisfiable")
-        
-        chunk_size = end - start + 1
-        chunk_data = file_data[start:end+1]
-        
-        headers = {
-            "Content-Range": f"bytes {start}-{end}/{file_size}",
-            "Accept-Ranges": "bytes",
-            "Content-Length": str(chunk_size),
-            "Content-Type": media.content_type,
-        }
-        
+
+    # Если есть file_path - читаем с диска (новый формат)
+    if media.file_path:
+        file_path = os.path.join(UPLOAD_DIR, media.file_path)
+
+        # Проверяем существование файла
+        if not os.path.exists(file_path):
+            logger.error(f"File not found on disk: {file_path}")
+            raise HTTPException(status_code=404, detail="Media file not found on disk")
+
+        file_size = os.path.getsize(file_path)
+
+        # Поддержка range requests для стриминга (важно для больших видео)
+        if range_header:
+            range_match = range_header.replace('bytes=', '').split('-')
+            start = int(range_match[0]) if range_match[0] else 0
+            end = int(range_match[1]) if range_match[1] else file_size - 1
+
+            if start >= file_size or end >= file_size:
+                raise HTTPException(status_code=416, detail="Range not satisfiable")
+
+            chunk_size = end - start + 1
+
+            async def file_iterator(start: int, chunk_size: int):
+                async with aiofiles.open(file_path, 'rb') as f:
+                    await f.seek(start)
+                    remaining = chunk_size
+                    chunk_size_read = 64 * 1024  # 64KB chunks
+                    while remaining > 0:
+                        read_size = min(chunk_size_read, remaining)
+                        chunk = await f.read(read_size)
+                        if not chunk:
+                            break
+                        remaining -= len(chunk)
+                        yield chunk
+
+            headers = {
+                "Content-Range": f"bytes {start}-{end}/{file_size}",
+                "Accept-Ranges": "bytes",
+                "Content-Length": str(chunk_size),
+                "Content-Type": media.content_type,
+            }
+
+            return StreamingResponse(
+                file_iterator(start, chunk_size),
+                status_code=206,
+                headers=headers,
+                media_type=media.content_type
+            )
+
+        # Обычный ответ без range - стримим файл
+        async def full_file_iterator():
+            async with aiofiles.open(file_path, 'rb') as f:
+                chunk = await f.read(64 * 1024)
+                while chunk:
+                    yield chunk
+                    chunk = await f.read(64 * 1024)
+
         return StreamingResponse(
-            iter([chunk_data]),
-            status_code=206,
-            headers=headers,
-            media_type=media.content_type
+            full_file_iterator(),
+            media_type=media.content_type,
+            headers={
+                "Accept-Ranges": "bytes",
+                "Content-Length": str(file_size),
+                "Content-Disposition": f'inline; filename="{media.filename}"',
+            }
         )
-    
-    # Обычный ответ без range
-    return StreamingResponse(
-        iter([file_data]),
-        media_type=media.content_type,
-        headers={
-            "Accept-Ranges": "bytes",
-            "Content-Length": str(file_size),
-            "Content-Disposition": f'inline; filename="{media.filename}"',
-        }
-    )
+
+    # Fallback: если file_path нет, но есть file_data (старый формат в БД)
+    elif media.file_data is not None:
+        file_data = media.file_data
+        file_size = len(file_data)
+
+        logger.warning(f"Serving media {media_id} from database (legacy BYTEA storage)")
+
+        # Поддержка range requests для стриминга
+        if range_header:
+            range_match = range_header.replace('bytes=', '').split('-')
+            start = int(range_match[0]) if range_match[0] else 0
+            end = int(range_match[1]) if range_match[1] else file_size - 1
+
+            if start >= file_size or end >= file_size:
+                raise HTTPException(status_code=416, detail="Range not satisfiable")
+
+            chunk_size = end - start + 1
+            chunk_data = file_data[start:end+1]
+
+            headers = {
+                "Content-Range": f"bytes {start}-{end}/{file_size}",
+                "Accept-Ranges": "bytes",
+                "Content-Length": str(chunk_size),
+                "Content-Type": media.content_type,
+            }
+
+            return StreamingResponse(
+                iter([chunk_data]),
+                status_code=206,
+                headers=headers,
+                media_type=media.content_type
+            )
+
+        # Обычный ответ без range
+        return StreamingResponse(
+            iter([file_data]),
+            media_type=media.content_type,
+            headers={
+                "Accept-Ranges": "bytes",
+                "Content-Length": str(file_size),
+                "Content-Disposition": f'inline; filename="{media.filename}"',
+            }
+        )
+
+    # Ни file_path, ни file_data
+    else:
+        logger.error(f"Media {media_id} has no file data or path")
+        raise HTTPException(status_code=404, detail="Media file not found")
 
 
 # Редиректы для обратной совместимости
@@ -1457,15 +1586,48 @@ async def get_media_by_filename(filename: str, db: Session = Depends(get_db)):
     media = db.query(MediaDB).filter(MediaDB.filename == filename).first()
     if not media:
         raise HTTPException(status_code=404, detail="Media not found")
-    
-    return StreamingResponse(
-        iter([media.file_data]),
-        media_type=media.content_type,
-        headers={
-            "Content-Length": str(media.file_size),
-            "Content-Disposition": f'inline; filename="{media.filename}"',
-        }
-    )
+
+    # Если есть file_path - читаем с диска
+    if media.file_path:
+        file_path = os.path.join(UPLOAD_DIR, media.file_path)
+        if not os.path.exists(file_path):
+            logger.error(f"File not found on disk: {file_path}")
+            raise HTTPException(status_code=404, detail="Media file not found on disk")
+
+        file_size = os.path.getsize(file_path)
+
+        async def full_file_iterator():
+            async with aiofiles.open(file_path, 'rb') as f:
+                chunk = await f.read(64 * 1024)
+                while chunk:
+                    yield chunk
+                    chunk = await f.read(64 * 1024)
+
+        return StreamingResponse(
+            full_file_iterator(),
+            media_type=media.content_type,
+            headers={
+                "Accept-Ranges": "bytes",
+                "Content-Length": str(file_size),
+                "Content-Disposition": f'inline; filename="{media.filename}"',
+            }
+        )
+
+    # Fallback: старый формат в БД
+    elif media.file_data is not None:
+        logger.warning(f"Serving media {media.filename} from database (legacy BYTEA storage)")
+        return StreamingResponse(
+            iter([media.file_data]),
+            media_type=media.content_type,
+            headers={
+                "Content-Length": str(media.file_size),
+                "Content-Disposition": f'inline; filename="{media.filename}"',
+            }
+        )
+
+    else:
+        logger.error(f"Media {media.filename} has no file data or path")
+        raise HTTPException(status_code=404, detail="Media file not found")
 
 
 
