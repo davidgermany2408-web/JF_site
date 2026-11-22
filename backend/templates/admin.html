@@ -322,8 +322,8 @@
                         <th>ID</th>
                         <th>Название</th>
                         <th>Создатель</th>
-                        <th>Цель</th>
-                        <th>Собрано</th>
+                        <th>Макс. волонтеров</th>
+                        <th>Присоединилось</th>
                         <th>Статус</th>
                         <th>Действия</th>
                     </tr>
@@ -334,8 +334,8 @@
                         <td>{{ project.id[:8] }}...</td>
                         <td>{{ project.title }}</td>
                         <td>{{ project.creator_name or "N/A" }}</td>
-                        <td>{{ "%.2f"|format(project.goal) }}</td>
-                        <td>{{ "%.2f"|format(project.current) }}</td>
+                        <td>{{ project.max_volunteers }}</td>
+                        <td>{{ project.volunteers_count }}</td>
                         <td>
                             <span class="status status-{{ project.moderation_status }}">
                                 {{ project.moderation_status }}
@@ -474,12 +474,12 @@
                         <p>${project.category}</p>
                     </div>
                     <div class="project-detail">
-                        <h3>Целевая сумма</h3>
-                        <p>${project.goal.toFixed(2)}</p>
+                        <h3>Макс. волонтеров</h3>
+                        <p>${project.max_volunteers}</p>
                     </div>
                     <div class="project-detail">
-                        <h3>Собрано</h3>
-                        <p>${project.current.toFixed(2)} (${((project.current / project.goal) * 100).toFixed(1)}%)</p>
+                        <h3>Присоединилось</h3>
+                        <p>${project.volunteers_count} (${project.max_volunteers > 0 ? ((project.volunteers_count / project.max_volunteers) * 100).toFixed(1) : 0}%)</p>
                     </div>
                     <div class="project-detail">
                         <h3>Статистика</h3>
