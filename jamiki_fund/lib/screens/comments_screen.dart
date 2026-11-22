@@ -52,7 +52,11 @@ class _CommentsScreenState extends State<CommentsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Комментарии'),
-        automaticallyImplyLeading: false, // Убираем кнопку назад
+        automaticallyImplyLeading: false,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.pop(context),
+        ),
       ),
       body: SafeArea(
         child: Consumer2<CommentProvider, AuthProvider>(

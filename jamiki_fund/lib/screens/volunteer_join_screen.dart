@@ -206,6 +206,10 @@ class _VolunteerJoinScreenState extends State<VolunteerJoinScreen> {
       appBar: AppBar(
         title: const Text('Присоединиться к проекту'),
         automaticallyImplyLeading: false,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.pop(context),
+        ),
       ),
       body: _isLoading && _project == null
           ? const Center(child: CircularProgressIndicator())
