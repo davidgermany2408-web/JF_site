@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/user_provider.dart';
 import '../providers/project_provider.dart';
+import '../providers/theme_provider.dart';
 import '../widgets/loading_animation.dart';
 import '../theme/app_theme.dart';
 import 'login_screen.dart';
@@ -140,6 +141,92 @@ class _ProfileScreenState extends State<ProfileScreen> {
         context.read<ProjectProvider>().loadMyProjects(authProvider.token!);
       }
     });
+  }
+
+  void _showThemeDialog(BuildContext context, ThemeProvider themeProvider) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        title: Row(
+          children: [
+            Icon(Icons.brightness_6, color: AppTheme.primaryCyan),
+            const SizedBox(width: 12),
+            const Text('Выбор темы'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildThemeOption(
+              context,
+              themeProvider,
+              ThemeMode.system,
+              'Системная',
+              Icons.brightness_auto,
+              'Автоматически по настройкам устройства',
+            ),
+            _buildThemeOption(
+              context,
+              themeProvider,
+              ThemeMode.light,
+              'Светлая',
+              Icons.light_mode,
+              'Всегда светлая тема',
+            ),
+            _buildThemeOption(
+              context,
+              themeProvider,
+              ThemeMode.dark,
+              'Тёмная',
+              Icons.dark_mode,
+              'Всегда тёмная тема',
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Закрыть'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildThemeOption(
+    BuildContext context,
+    ThemeProvider themeProvider,
+    ThemeMode mode,
+    String title,
+    IconData icon,
+    String subtitle,
+  ) {
+    final isSelected = themeProvider.themeMode == mode;
+    return ListTile(
+      leading: Icon(
+        icon,
+        color: isSelected ? AppTheme.primaryCyan : Colors.grey[600],
+      ),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontWeight: isSelected ? FontWeight.w700 : FontWeight.normal,
+          color: isSelected ? AppTheme.primaryCyan : null,
+        ),
+      ),
+      subtitle: Text(subtitle, style: TextStyle(color: Colors.grey[600], fontSize: 12)),
+      trailing: isSelected
+          ? Icon(Icons.check_circle, color: AppTheme.primaryCyan)
+          : null,
+      onTap: () {
+        themeProvider.setThemeMode(mode);
+        Navigator.pop(context);
+      },
+      selected: isSelected,
+      selectedTileColor: AppTheme.primaryCyan.withOpacity(0.1),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    );
   }
 
   @override
@@ -405,6 +492,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             MaterialPageRoute(
                               builder: (context) => const FavoritesScreen(),
                             ),
+                          );
+                        },
+                      ),
+                      Consumer<ThemeProvider>(
+                        builder: (context, themeProvider, child) {
+                          return _buildActionCard(
+                            icon: themeProvider.themeModeIcon,
+                            title: 'Тема приложения',
+                            subtitle: themeProvider.themeModeName,
+                            onTap: () => _showThemeDialog(context, themeProvider),
                           );
                         },
                       ),

@@ -1834,14 +1834,28 @@ async def admin_panel(
 async def delete_project_admin(project_id: str, db: Session = Depends(get_db)):
     """Удалить проект через админ-панель"""
     DatabaseService.delete_project(db, project_id)
-    
+
     # Инвалидация кэша
     cache_service = await get_cache_service()
     await cache_service.delete(f"project:{project_id}")
     await cache_service.delete_pattern("projects:list:*")
     await cache_service.delete_pattern("admin:*")  # Инвалидируем кэш админ-панели
-    
+
     return {"message": "Project deleted successfully"}
+
+
+@app.delete("/api/v1/admin/projects")
+async def delete_all_projects_admin(db: Session = Depends(get_db)):
+    """Удалить ВСЕ проекты через админ-панель (с очисткой связанных данных)"""
+    deleted_count = DatabaseService.delete_all_projects(db)
+
+    # Инвалидация кэша
+    cache_service = await get_cache_service()
+    await cache_service.delete_pattern("projects:*")
+    await cache_service.delete_pattern("admin:*")
+    await cache_service.delete_pattern("project:*")
+
+    return {"message": f"Deleted {deleted_count} projects with all related data"}
 
 
 if __name__ == "__main__":

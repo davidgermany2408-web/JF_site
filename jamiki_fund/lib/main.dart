@@ -13,6 +13,7 @@ import 'providers/project_provider.dart';
 import 'providers/user_provider.dart';
 import 'providers/comment_provider.dart';
 import 'providers/favorite_provider.dart';
+import 'providers/theme_provider.dart';
 import 'services/push_notification_service.dart';
 
 @pragma('vm:entry-point')
@@ -57,24 +58,29 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => UserProvider()),
         ChangeNotifierProvider(create: (_) => CommentProvider()),
         ChangeNotifierProvider(create: (_) => FavoriteProvider()),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
       ],
-      child: MaterialApp(
-        title: 'JamikiFund',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        darkTheme: AppTheme.darkTheme,
-        themeMode: ThemeMode.system,
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: const [
-          Locale('ru', ''),
-          Locale('en', ''),
-          Locale('uz', ''),
-        ],
-        home: const WelcomeScreen(),
+      child: Consumer<ThemeProvider>(
+        builder: (context, themeProvider, child) {
+          return MaterialApp(
+            title: 'JamikiFund',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: themeProvider.themeMode,
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [
+              Locale('ru', ''),
+              Locale('en', ''),
+              Locale('uz', ''),
+            ],
+            home: const WelcomeScreen(),
+          );
+        },
       ),
     );
   }

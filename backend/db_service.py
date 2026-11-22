@@ -265,15 +265,42 @@ class DatabaseService:
             db.commit()
     
     @staticmethod
+    def delete_all_projects(db: Session):
+        """Удалить все проекты со всеми связанными данными"""
+        # Получаем все ID проектов
+        project_ids = [p.id for p in db.query(ProjectDB.id).all()]
+
+        if project_ids:
+            # Удаляем связанные записи для всех проектов
+            db.query(VolunteerParticipationDB).filter(VolunteerParticipationDB.project_id.in_(project_ids)).delete()
+            db.query(FavoriteDB).filter(FavoriteDB.project_id.in_(project_ids)).delete()
+            db.query(LikeDB).filter(LikeDB.project_id.in_(project_ids)).delete()
+            db.query(CommentDB).filter(CommentDB.project_id.in_(project_ids)).delete()
+            # Удаляем медиа-файлы, связанные с проектами
+            db.query(MediaDB).filter(MediaDB.filename.like(f"%project%")).delete()
+            # Удаляем сами проекты
+            db.query(ProjectDB).delete()
+            db.commit()
+
+        return len(project_ids)
+
+    @staticmethod
     def get_all_users(db: Session) -> List[UserDB]:
         """Получить всех пользователей"""
         return db.query(UserDB).filter(UserDB.is_deleted == False).all()
     
     @staticmethod
     def delete_project(db: Session, project_id: str):
-        """Удалить проект"""
+        """Удалить проект со всеми связанными данными"""
         project = db.query(ProjectDB).filter(ProjectDB.id == project_id).first()
         if project:
+            # Удаляем связанные записи в правильном порядке (сначала дочерние таблицы)
+            db.query(VolunteerParticipationDB).filter(VolunteerParticipationDB.project_id == project_id).delete()
+            db.query(FavoriteDB).filter(FavoriteDB.project_id == project_id).delete()
+            db.query(LikeDB).filter(LikeDB.project_id == project_id).delete()
+            db.query(CommentDB).filter(CommentDB.project_id == project_id).delete()
+            db.query(MediaDB).filter(MediaDB.filename.like(f"%{project_id}%")).delete()
+            # Удаляем сам проект
             db.delete(project)
             db.commit()
     
