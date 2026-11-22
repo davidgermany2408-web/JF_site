@@ -1,0 +1,59 @@
+# Maestro E2E Test Suite for JamikiFund (Flutter)
+# Instructions:
+# 1. Install Maestro CLI: curl -s "https://get.maestro.mobile.dev" | bash
+# 2. Run tests: maestro test .maestro/
+# 3. Or run a single flow: maestro test .maestro/login_and_create_project.yaml
+
+appId: com.example.jamikifund
+---
+# 1. Запуск приложения и проверка экрана приветствия / входа
+- launchApp
+- runFlow:
+    when:
+      visible: "Войти"
+    commands:
+      - tapOn: "Войти"
+
+# 2. Авторизация администратора
+- assertVisible: "Email"
+- tapOn:
+    id: "email_field"
+    optional: true
+- inputText: "admin@jamiki.com"
+- tapOn:
+    id: "password_field"
+    optional: true
+- inputText: "Admin123!"
+- tapOn: "Войти"
+
+# 3. Проверка главного экрана и списка проектов
+- assertVisible: "Проекты"
+- assertVisible: "Главная"
+
+# 4. Проверка смены темы в профиле
+- tapOn: "Профиль"
+- assertVisible: "Настройки темы"
+- tapOn: "Настройки темы"
+- assertVisible: "Темная"
+- tapOn: "Темная"
+- assertVisible: "Темная тема" # Проверяем что тема применилась
+- tapOn: "Светлая"
+- tapOn: "Профиль" # Возвращаемся
+
+# 5. Создание нового волонтерского проекта
+- tapOn: "Создать" # Или кнопка добавления проекта
+- assertVisible: "Новый проект"
+- tapOn: "Название проекта"
+- inputText: "Помощь приюту для животных"
+- tapOn: "Описание проекта"
+- inputText: "Сбор корма и выгул собак в городском приюте"
+- tapOn: "Максимум волонтеров"
+- inputText: "25"
+- tapOn: "Создать проект"
+- assertVisible: "Проект успешно создан"
+
+# 6. Выход из аккаунта (Logout)
+- tapOn: "Профиль"
+- scroll
+- tapOn: "Выйти"
+- assertVisible: "Войти"
