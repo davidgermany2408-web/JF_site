@@ -285,6 +285,37 @@ class DatabaseService:
         return len(project_ids)
 
     @staticmethod
+    def delete_all_users_and_data(db: Session):
+        """Удалить всех пользователей и ВСЕ связанные данные (проекты, лайки, комментарии, избранное, участие, сессии, токены, медиа)"""
+        # Сначала удаляем все проекты (вместе с их связанными данными)
+        DatabaseService.delete_all_projects(db)
+
+        # Получаем все ID пользователей
+        user_ids = [u.id for u in db.query(UserDB.id).all()]
+
+        if user_ids:
+            # Удаляем связанные данные пользователей
+            # DeviceTokenDB - токены устройств
+            db.query(DeviceTokenDB).filter(DeviceTokenDB.user_id.in_(user_ids)).delete()
+            # SessionDB - сессии
+            db.query(SessionDB).filter(SessionDB.user_id.in_(user_ids)).delete()
+            # FavoriteDB - избранное (user_id)
+            db.query(FavoriteDB).filter(FavoriteDB.user_id.in_(user_ids)).delete()
+            # LikeDB - лайки (user_id)
+            db.query(LikeDB).filter(LikeDB.user_id.in_(user_ids)).delete()
+            # CommentDB - комментарии (user_id)
+            db.query(CommentDB).filter(CommentDB.user_id.in_(user_ids)).delete()
+            # VolunteerParticipationDB - участие (user_id)
+            db.query(VolunteerParticipationDB).filter(VolunteerParticipationDB.user_id.in_(user_ids)).delete()
+            # MediaDB - медиа файлы пользователей (аватары и т.д.)
+            db.query(MediaDB).filter(MediaDB.filename.like(f"%user%")).delete()
+            # Удаляем самих пользователей
+            db.query(UserDB).delete()
+            db.commit()
+
+        return len(user_ids)
+
+    @staticmethod
     def get_all_users(db: Session) -> List[UserDB]:
         """Получить всех пользователей"""
         return db.query(UserDB).filter(UserDB.is_deleted == False).all()

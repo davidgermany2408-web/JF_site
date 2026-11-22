@@ -1858,6 +1858,23 @@ async def delete_all_projects_admin(db: Session = Depends(get_db)):
     return {"message": f"Deleted {deleted_count} projects with all related data"}
 
 
+@app.delete("/api/v1/admin/users-and-data")
+async def delete_all_users_and_data_admin(db: Session = Depends(get_db)):
+    """Удалить ВСЕХ пользователей и ВСЕ связанные данные (проекты, лайки, комментарии, избранное, участие, сессии, токены, медиа)"""
+    deleted_count = DatabaseService.delete_all_users_and_data(db)
+
+    # Инвалидация кэша
+    cache_service = await get_cache_service()
+    await cache_service.delete_pattern("projects:*")
+    await cache_service.delete_pattern("admin:*")
+    await cache_service.delete_pattern("project:*")
+    await cache_service.delete_pattern("user:*")
+    await cache_service.delete_pattern("users:*")
+    await cache_service.delete_pattern("session:*")
+
+    return {"message": f"Deleted {deleted_count} users with ALL related data"}
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)

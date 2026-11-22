@@ -320,6 +320,9 @@
                 <button class="btn btn-danger" onclick="deleteAllProjects()" style="background: #dc3545; border-color: #dc3545;">
                     🗑️ Удалить ВСЕ проекты
                 </button>
+                <button class="btn btn-danger" onclick="deleteAllUsersAndData()" style="background: #7b1fa2; border-color: #7b1fa2; margin-left: 10px;">
+                    ⚠️ Удалить ВСЕХ пользователей и ВСЕ данные
+                </button>
             </div>
             <table>
                 <thead>
@@ -644,6 +647,36 @@
             } catch (error) {
                 console.error('Error:', error);
                 alert('Ошибка при удалении всех проектов');
+            }
+        }
+
+        async function deleteAllUsersAndData() {
+            if (!confirm('🚨 ОЧЕНЬ ОПАСНО! Это удалит ВСЕХ пользователей, ВСЕ проекты и ВСЕ связанные данные:\n- Все проекты\n- Все лайки\n- Все комментарии\n- Все избранное\n- Все участие волонтеров\n- Все сессии пользователей\n- Все токены устройств (push-уведомления)\n- Все медиа-файлы пользователей\n\n⚠️ ЭТО ДЕЙСТВИЕ ПОЛНОСТЬЮ НЕОБРАТИМО!\n\nВы уверены? Напишите "УДАЛИТЬ ВСЁ" для подтверждения:')) {
+                return;
+            }
+
+            const confirmation = prompt('Введите "УДАЛИТЬ ВСЁ" для окончательного подтверждения:');
+            if (confirmation !== 'УДАЛИТЬ ВСЁ') {
+                alert('Подтверждение не совпадает. Операция отменена.');
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/v1/admin/users-and-data`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    const result = await response.json();
+                    alert(result.message);
+                    location.reload();
+                } else {
+                    const error = await response.json();
+                    alert(`Ошибка: ${error.detail || 'Неизвестная ошибка'}`);
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Ошибка при удалении всех пользователей и данных');
             }
         }
     </script>
