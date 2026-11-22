@@ -150,8 +150,8 @@ class DatabaseService:
     # === Методы для волонтерского участия ===
 
     @staticmethod
-    def join_project(db: Session, project_id: str, user_id: str, user_name: str, user_avatar: Optional[str] = None) -> bool:
-        """Присоединиться к проекту как волонтер (вернуть True если успешно, False если уже участвует)"""
+    def join_project(db: Session, project_id: str, user_id: str, user_name: Optional[str] = None, user_avatar: Optional[str] = None) -> VolunteerParticipationDB:
+        """Присоединиться к проекту как волонтер (возвращает объект участия или выбрасывает ValueError)"""
 
         project = db.query(ProjectDB).filter(ProjectDB.id == project_id).first()
         if not project:
@@ -164,11 +164,20 @@ class DatabaseService:
         ).first()
 
         if existing:
-            return False  # Уже участвует
+            raise ValueError("Already participating in this project")
 
         # Проверяем лимит волонтеров
         if project.volunteers_count >= project.max_volunteers:
             raise ValueError("Project has reached maximum volunteers")
+
+        # Если имя пользователя не передано, берем из БД
+        if not user_name:
+            user = db.query(UserDB).filter(UserDB.id == user_id).first()
+            if user:
+                user_name = user.name
+                user_avatar = user_avatar or user.avatar
+            else:
+                user_name = "Волонтер"
 
         # Создаем участие
         participation = VolunteerParticipationDB(
@@ -184,7 +193,7 @@ class DatabaseService:
         project.volunteers_count += 1
         db.commit()
         db.refresh(participation)
-        return True
+        return participation
 
     @staticmethod
     def leave_project(db: Session, project_id: str, user_id: str) -> bool:

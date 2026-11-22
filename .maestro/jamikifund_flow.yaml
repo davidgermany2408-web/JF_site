@@ -4,17 +4,19 @@
 # 2. Run tests: maestro test .maestro/
 # 3. Or run a single flow: maestro test .maestro/login_and_create_project.yaml
 
-appId: com.example.jamikifund
+appId: com.example.jamiki_fund
 ---
-# 1. Запуск приложения и проверка экрана приветствия / входа
+# 1. Запуск приложения и проверка экрана приветствия
 - launchApp
-- runFlow:
-    when:
-      visible: "Войти"
-    commands:
-      - tapOn: "Войти"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Войти"
+    timeout: 30000
 
-# 2. Авторизация администратора
+# 2. Переход на экран входа
+- tapOn: "Войти"
+
+# 3. Авторизация администратора
 - assertVisible: "Email"
 - tapOn:
     id: "email_field"
@@ -26,11 +28,11 @@ appId: com.example.jamikifund
 - inputText: "Admin123!"
 - tapOn: "Войти"
 
-# 3. Проверка главного экрана и списка проектов
+# 4. Проверка главного экрана и списка проектов
 - assertVisible: "Проекты"
 - assertVisible: "Главная"
 
-# 4. Проверка смены темы в профиле
+# 5. Проверка смены темы в профиле
 - tapOn: "Профиль"
 - assertVisible: "Настройки темы"
 - tapOn: "Настройки темы"
@@ -40,7 +42,7 @@ appId: com.example.jamikifund
 - tapOn: "Светлая"
 - tapOn: "Профиль" # Возвращаемся
 
-# 5. Создание нового волонтерского проекта
+# 6. Создание нового волонтерского проекта
 - tapOn: "Создать" # Или кнопка добавления проекта
 - assertVisible: "Новый проект"
 - tapOn: "Название проекта"
@@ -52,7 +54,7 @@ appId: com.example.jamikifund
 - tapOn: "Создать проект"
 - assertVisible: "Проект успешно создан"
 
-# 6. Выход из аккаунта (Logout)
+# 7. Выход из аккаунта (Logout)
 - tapOn: "Профиль"
 - scroll
 - tapOn: "Выйти"

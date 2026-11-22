@@ -1,11 +1,16 @@
 # Подробный сценарий модерации и участия волонтера в Maestro
 
-appId: com.example.jamikifund
+appId: com.example.jamiki_fund
 ---
 - launchApp
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Войти"
+    timeout: 30000
+- tapOn: "Войти"
 
 # 1. Вход под тестовым пользователем-волонтером
-- tapOn: "Войти"
+- assertVisible: "Email"
 - tapOn:
     id: "email_field"
     optional: true
