@@ -82,6 +82,50 @@ def init_db():
                             conn.commit()
                             logger.info("Added requirements column to projects table")
 
+                        # Make 'goal' column nullable if it exists (legacy data compatibility)
+                        if 'goal' in cols:
+                            try:
+                                # Try to make it nullable in SQLite (SQLite requires recreating table)
+                                cursor.execute("PRAGMA table_info(projects)")
+                                goal_info = [row for row in cursor.fetchall() if row[1] == 'goal'][0]
+                                if goal_info[3] == 1:  # NOT NULL constraint (1)
+                                    # For SQLite, make it nullable by recreating column
+                                    cursor.execute("ALTER TABLE projects RENAME TO temp_projects")
+                                    cursor.execute("""
+                                        CREATE TABLE projects (
+                                            id TEXT PRIMARY KEY,
+                                            title TEXT NOT NULL,
+                                            description TEXT NOT NULL,
+                                            goal REAL NULL,
+                                            current REAL DEFAULT 0.0,
+                                            currency_code VARCHAR(3) NOT NULL DEFAULT 'USD',
+                                            max_volunteers INTEGER NOT NULL DEFAULT 10,
+                                            volunteers_count INTEGER NOT NULL DEFAULT 0,
+                                            volunteer_type VARCHAR NOT NULL DEFAULT 'general',
+                                            requirements TEXT,
+                                            category VARCHAR NOT NULL DEFAULT 'general',
+                                            video_url TEXT,
+                                            image_urls TEXT,
+                                            creator_id TEXT NOT NULL,
+                                            creator_name TEXT,
+                                            creator_avatar TEXT,
+                                            is_published BOOLEAN NOT NULL DEFAULT FALSE,
+                                            moderation_status VARCHAR NOT NULL DEFAULT 'pending',
+                                            moderation_notes TEXT,
+                                            likes_count INTEGER NOT NULL DEFAULT 0,
+                                            comments_count INTEGER NOT NULL DEFAULT 0,
+                                            deadline DATETIME,
+                                            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                                            updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                                        )
+                                    """)
+                                    cursor.execute("INSERT INTO projects SELECT * FROM temp_projects")
+                                    cursor.execute("DROP TABLE temp_projects")
+                                    conn.commit()
+                                    logger.info("Made 'goal' column nullable in SQLite projects table")
+                            except Exception as e:
+                                logger.warning(f"Could not make goal nullable in SQLite: {e}")
+
                         # Create index for volunteer_type (SQLite)
                         cursor.execute("SELECT name FROM sqlite_master WHERE type='index' AND name='ix_projects_volunteer_type'")
                         if not cursor.fetchone():
@@ -107,6 +151,15 @@ def init_db():
                         cursor.execute("ALTER TABLE projects ADD COLUMN IF NOT EXISTS volunteers_count INTEGER NOT NULL DEFAULT 0")
                         cursor.execute("ALTER TABLE projects ADD COLUMN IF NOT EXISTS volunteer_type VARCHAR NOT NULL DEFAULT 'general'")
                         cursor.execute("ALTER TABLE projects ADD COLUMN IF NOT EXISTS requirements TEXT")
+
+                        # Делаем устаревшие колонки goal и current NULLABLE или удаляем ограничения NOT NULL
+                        try:
+                            cursor.execute("ALTER TABLE projects ALTER COLUMN goal DROP NOT NULL")
+                            cursor.execute("ALTER TABLE projects ALTER COLUMN current DROP NOT NULL")
+                            conn.commit()
+                            logger.info("Made goal and current columns nullable in PostgreSQL projects table")
+                        except Exception as drop_err:
+                            logger.warning(f"Could not drop NOT NULL constraint on goal/current: {drop_err}")
                         # Create index for volunteer_type (PostgreSQL)
                         cursor.execute("SELECT 1 FROM pg_indexes WHERE indexname = 'ix_projects_volunteer_type'")
                         if not cursor.fetchone():
