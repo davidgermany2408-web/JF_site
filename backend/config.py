@@ -40,7 +40,7 @@ if ALLOWED_ORIGINS_ENV == "*":
             "ALLOWED_ORIGINS cannot be '*' in production. "
             "Please set specific origins in ALLOWED_ORIGINS environment variable."
         )
-    ALLOWED_ORIGINS = ["*"]
+    ALLOWED_ORIGINS = ["*"] if ENVIRONMENT != "production" else ["https://jamikifund-production.up.railway.app", "http://localhost:8080"]
 else:
     ALLOWED_ORIGINS = [origin.strip() for origin in ALLOWED_ORIGINS_ENV.split(",")]
 

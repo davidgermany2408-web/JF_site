@@ -46,10 +46,10 @@ class _VolunteerJoinScreenState extends State<VolunteerJoinScreen> {
 
   Future<void> _checkVolunteerStatus() async {
     final authProvider = context.read<AuthProvider>();
-    if (!authProvider.isAuthenticated || authProvider.token == null) return;
+    if (!authProvider.isAuthenticated || authProvider.token == null || authProvider.user == null) return;
 
     try {
-      final isVolunteer = await _projectService.isVolunteer(widget.projectId, authProvider.token!);
+      final isVolunteer = await _projectService.isVolunteer(widget.projectId, authProvider.user!.id);
       if (mounted) {
         setState(() {
           _isAlreadyVolunteer = isVolunteer;
@@ -62,7 +62,7 @@ class _VolunteerJoinScreenState extends State<VolunteerJoinScreen> {
 
   Future<void> _joinProject() async {
     final authProvider = context.read<AuthProvider>();
-    if (!authProvider.isAuthenticated || authProvider.token == null) {
+    if (!authProvider.isAuthenticated || authProvider.token == null || authProvider.user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Необходима авторизация')),
       );
@@ -72,7 +72,7 @@ class _VolunteerJoinScreenState extends State<VolunteerJoinScreen> {
     setState(() => _isLoading = true);
 
     try {
-      await _projectService.joinProject(widget.projectId, authProvider.token!);
+      await _projectService.joinProject(widget.projectId, authProvider.user!.id);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -110,7 +110,7 @@ class _VolunteerJoinScreenState extends State<VolunteerJoinScreen> {
 
   Future<void> _leaveProject() async {
     final authProvider = context.read<AuthProvider>();
-    if (!authProvider.isAuthenticated || authProvider.token == null) {
+    if (!authProvider.isAuthenticated || authProvider.token == null || authProvider.user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Необходима авторизация')),
       );
@@ -142,7 +142,7 @@ class _VolunteerJoinScreenState extends State<VolunteerJoinScreen> {
     setState(() => _isLoading = true);
 
     try {
-      await _projectService.leaveProject(widget.projectId, authProvider.token!);
+      await _projectService.leaveProject(widget.projectId, authProvider.user!.id);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

@@ -289,9 +289,7 @@ class _ProjectAppBarState extends State<_ProjectAppBar> {
           flexibleSpace: FlexibleSpaceBar(
             background: widget.project.imageUrls != null && widget.project.imageUrls!.isNotEmpty
                 ? CachedNetworkImage(
-                    imageUrl: widget.project.imageUrls!.first.startsWith('http')
-                        ? widget.project.imageUrls!.first
-                        : '${Env.apiBaseUrl}${widget.project.imageUrls!.first.startsWith('/') ? '' : '/'}${widget.project.imageUrls!.first}',
+                    imageUrl: widget.project.imageUrls!.first,
                     fit: BoxFit.cover,
                     placeholder: (context, url) => const Center(
                       child: CircularProgressIndicator(),

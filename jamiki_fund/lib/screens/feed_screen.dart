@@ -728,16 +728,16 @@ class _ReelItemState extends State<_ReelItem> {
     print('Video initialized: ${_videoPlayerController?.value.isInitialized ?? false}');
     print('Video error: $_videoError');
     print('Is initializing: $_isInitializing');
-    
+
     if (widget.project.videoUrl != null && widget.project.videoUrl!.isNotEmpty) {
       print('>>> VIDEO URL DETECTED: ${widget.project.videoUrl}');
-      
+
       // Если ошибка загрузки видео - показываем изображение как fallback
       if (_videoError) {
         print('Video error, showing image fallback');
         return _buildImageFallback();
       }
-      
+
       // Если видео инициализировано - показываем видео
       if (_videoPlayerController != null && _videoPlayerController!.value.isInitialized) {
         print('Showing video player - initialized');
@@ -762,9 +762,7 @@ class _ReelItemState extends State<_ReelItem> {
             if (widget.project.imageUrls != null &&
                 widget.project.imageUrls!.isNotEmpty)
               CachedNetworkImage(
-                imageUrl: widget.project.imageUrls!.first.startsWith('http')
-                    ? widget.project.imageUrls!.first
-                    : '${Env.apiBaseUrl}${widget.project.imageUrls!.first.startsWith('/') ? '' : '/'}${widget.project.imageUrls!.first}',
+                imageUrl: widget.project.imageUrls!.first,
                 fit: BoxFit.cover,
                 placeholder: (context, url) => Container(
                   decoration: const BoxDecoration(
@@ -812,14 +810,12 @@ class _ReelItemState extends State<_ReelItem> {
     // Если нет видео - показываем изображения
     return _buildImageFallback();
   }
-  
+
   Widget _buildImageFallback() {
     if (widget.project.imageUrls != null &&
         widget.project.imageUrls!.isNotEmpty) {
       return CachedNetworkImage(
-        imageUrl: widget.project.imageUrls!.first.startsWith('http')
-            ? widget.project.imageUrls!.first
-            : '${Env.apiBaseUrl}${widget.project.imageUrls!.first.startsWith('/') ? '' : '/'}${widget.project.imageUrls!.first}',
+        imageUrl: widget.project.imageUrls!.first,
         fit: BoxFit.cover,
         placeholder: (context, url) => Container(
           color: Colors.grey[900],

@@ -614,9 +614,7 @@ class _ProjectGridCard extends StatelessWidget {
                       ? ClipRRect(
                           borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
                           child: CachedNetworkImage(
-                            imageUrl: project.imageUrls!.first.startsWith('http')
-                                ? project.imageUrls!.first
-                                : '${Env.apiBaseUrl}${project.imageUrls!.first.startsWith('/') ? '' : '/'}${project.imageUrls!.first}',
+                            imageUrl: project.imageUrls!.first,
                             fit: BoxFit.cover,
                             placeholder: (context, url) => Container(
                               decoration: BoxDecoration(

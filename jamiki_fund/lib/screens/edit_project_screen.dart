@@ -212,6 +212,10 @@ class _EditProjectScreenState extends State<EditProjectScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Редактировать проект'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.pop(context),
+        ),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
