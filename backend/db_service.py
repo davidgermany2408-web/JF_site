@@ -175,7 +175,7 @@ class DatabaseService:
             user = db.query(UserDB).filter(UserDB.id == user_id).first()
             if user:
                 user_name = user.name
-                user_avatar = user_avatar or user.avatar
+                user_avatar = user_avatar or user.avatar_url  # было avatar
             else:
                 user_name = "Волонтер"
 
