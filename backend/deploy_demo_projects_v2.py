@@ -18,7 +18,7 @@ def main():
         print("   $ export DATABASE_URL='<ваш-url-railway-postgresql...>'")
         print("   $ python backend/deploy_demo_projects_v2.py")
         print("\nSQLALCHEMY_DATABASE_URL:")
-        with open('../config.py', 'r', encoding='utf-8') as f:
+        with open('config.py', 'r', encoding='utf-8') as f:
             for line in f:
                 if 'SQLALCHEMY_DATABASE_URL' in line:
                     print(line.strip())
