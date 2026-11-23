@@ -107,7 +107,7 @@ def main():
                 "volunteer_type": "general",
                 "requirements": "Доброжелательное отношение к животным, готовность работать с разными возрастами и породами.",
                 "category": "animals",
-                "video_url": "https://www.youtube.com wrapping/dQw4w9WgXcQ",
+                "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
                 "image_urls": [
                     "https://images.unsplash.com/photo-1548199973-03cce0bbc87b?w=800",
                     "https://images.unsplash.com/photo-1587300003388-59208cc962cb?w=800",
