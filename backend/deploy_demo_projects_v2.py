@@ -68,7 +68,7 @@ def main():
             db.commit()
 
         # Функция для создания проекта
-        def create_project(title, description, max_volunteers, volunteer_type, requirements, category, video_urls=None, deadline_dt=None):
+        def create_project(title, description, max_volunteers, volunteer_type, requirements, category, video_url=None, image_urls=None, deadline_dt=None):
             """Создание проекта"""
             project = ProjectDB(
                 id=str(uuid.uuid4()),
@@ -79,8 +79,8 @@ def main():
                 volunteer_type=volunteer_type,
                 requirements=requirements,
                 category=category,
-                video_url=video_urls[0] if video_urls else None,
-                image_urls=video_urls,
+                video_url=video_url,
+                image_urls=image_urls,
                 creator_id=admin_user.id,
                 creator_name=admin_user.name,
                 creator_avatar=admin_user.avatar_url,
@@ -237,7 +237,8 @@ def main():
                     volunteer_type=data["volunteer_type"],
                     requirements=data["requirements"],
                     category=data["category"],
-                    video_urls=data.get("image_urls"),
+                    video_url=data.get("video_url"),
+                    image_urls=data.get("image_urls"),
                     deadline_dt=None  # Используем строковый формат
                 )
                 created.append(project)
