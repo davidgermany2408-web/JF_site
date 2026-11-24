@@ -90,6 +90,7 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
   }
 
   Future<void> _rejectProject(Project project) async {
+    final reasonController = TextEditingController();
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -101,6 +102,7 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
             const Text('Причина отклонения:'),
             const SizedBox(height: 8),
             TextField(
+              controller: reasonController,
               maxLines: 3,
               decoration: const InputDecoration(
                 hintText: 'Введите причину отклонения...',
@@ -116,8 +118,8 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
           ),
           ElevatedButton(
             onPressed: () {
-              final text = (context as dynamic).currentText?.trim() ?? '';
-              Navigator.pop(context, text);
+              final text = reasonController.text.trim();
+              Navigator.pop(context, text.isEmpty ? null : text);
             },
             child: const Text('Отклонить'),
           ),
@@ -164,12 +166,14 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
   }
 
   Future<void> _openEditDialog(Project project) async {
-    await _editProjectDialog(project);
-    await _loadProjects();
+    final result = await _editProjectDialog(project);
+    if (result == true && mounted) {
+      await _loadProjects();
+    }
   }
 
-  Future<void> _editProjectDialog(Project project) async {
-    await showDialog<void>(
+  Future<bool?> _editProjectDialog(Project project) async {
+    return await showDialog<bool>(
       context: context,
       builder: (context) => EditProjectAdminDialog(project: project),
     );
@@ -388,9 +392,11 @@ class _EditProjectAdminDialogState extends State<EditProjectAdminDialog> {
   late TextEditingController _requirementsController;
   DateTime? _deadline;
   String? _videoUrl;
+  File? _selectedVideoFile;
   List<String> _selectedImages = [];
-  File? _selectedImageFile;
+  List<File> _selectedImageFiles = [];
   bool _isSaving = false;
+  bool _isUploading = false;
 
   final List<String> _categories = const [
     'general',
@@ -439,6 +445,8 @@ class _EditProjectAdminDialogState extends State<EditProjectAdminDialog> {
     _deadline = widget.project.deadline;
     _videoUrl = widget.project.videoUrl;
     _selectedImages = widget.project.imageUrls?.toList() ?? [];
+    _selectedImageFiles = [];
+    _selectedVideoFile = null;
   }
 
   @override
@@ -450,25 +458,26 @@ class _EditProjectAdminDialogState extends State<EditProjectAdminDialog> {
     super.dispose();
   }
 
-  Future<void> _pickImage() async {
+  Future<void> _pickImages() async {
     try {
       final ImagePicker picker = ImagePicker();
-      final XFile? image = await picker.pickImage(
-        source: ImageSource.gallery,
+      final List<XFile> images = await picker.pickMultiImage(
         maxWidth: 1200,
         maxHeight: 1200,
         imageQuality: 85,
       );
 
-      if (image != null) {
+      if (images.isNotEmpty) {
         setState(() {
-          _selectedImageFile = File(image.path);
+          for (var image in images) {
+            _selectedImageFiles.add(File(image.path));
+          }
         });
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Ошибка при выборе изображения: $e')),
+          SnackBar(content: Text('Ошибка при выборе изображений: $e')),
         );
       }
     }
@@ -476,7 +485,39 @@ class _EditProjectAdminDialogState extends State<EditProjectAdminDialog> {
 
   void _removeImage(int index) {
     setState(() {
-      _selectedImages.removeAt(index);
+      if (index < _selectedImageFiles.length) {
+        _selectedImageFiles.removeAt(index);
+      } else {
+        _selectedImages.removeAt(index - _selectedImageFiles.length);
+      }
+    });
+  }
+
+  Future<void> _pickVideo() async {
+    try {
+      final ImagePicker picker = ImagePicker();
+      final XFile? video = await picker.pickVideo(
+        source: ImageSource.gallery,
+        maxDuration: const Duration(minutes: 10),
+      );
+
+      if (video != null) {
+        setState(() {
+          _selectedVideoFile = File(video.path);
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Ошибка при выборе видео: $e')),
+        );
+      }
+    }
+  }
+
+  void _removeVideo() {
+    setState(() {
+      _selectedVideoFile = null;
     });
   }
 
@@ -584,13 +625,40 @@ class _EditProjectAdminDialogState extends State<EditProjectAdminDialog> {
       if (_deadline?.toIso8601String() != widget.project.deadline?.toIso8601String()) {
         changedFields.add('deadline');
       }
-      if (_videoUrl != widget.project.videoUrl) {
-        changedFields.add('video_url');
-      }
-      if (_selectedImages.length != (widget.project.imageUrls?.length ?? 0) ||
+
+      // Upload new images if selected
+      List<String> imageUrls = List.from(_selectedImages);
+      if (_selectedImageFiles.isNotEmpty) {
+        setState(() => _isUploading = true);
+        for (var imageFile in _selectedImageFiles) {
+          try {
+            final url = await _projectService.uploadImage(imageFile);
+            imageUrls.add(url);
+          } catch (e) {
+            throw Exception('Ошибка загрузки изображения: $e');
+          }
+        }
+        setState(() => _isUploading = false);
+        changedFields.add('image_urls');
+      } else if (_selectedImages.length != (widget.project.imageUrls?.length ?? 0) ||
           (_selectedImages.isNotEmpty && _selectedImages.toString() !=
               (widget.project.imageUrls?.toList().toString() ?? '.'))) {
         changedFields.add('image_urls');
+      }
+
+      // Upload new video if selected
+      String? videoUrl = _videoUrl;
+      if (_selectedVideoFile != null) {
+        setState(() => _isUploading = true);
+        try {
+          videoUrl = await _projectService.uploadVideo(_selectedVideoFile!);
+        } catch (e) {
+          throw Exception('Ошибка загрузки видео: $e');
+        }
+        setState(() => _isUploading = false);
+        changedFields.add('video_url');
+      } else if (videoUrl != widget.project.videoUrl) {
+        changedFields.add('video_url');
       }
 
       if (changedFields.isEmpty) {
@@ -610,8 +678,8 @@ class _EditProjectAdminDialogState extends State<EditProjectAdminDialog> {
         'requirements': _requirementsController.text.trim().isEmpty
             ? null
             : _requirementsController.text.trim(),
-        'video_url': _videoUrl,
-        'image_urls': _selectedImages.isEmpty ? null : _selectedImages,
+        'video_url': videoUrl,
+        'image_urls': imageUrls.isEmpty ? null : imageUrls,
         'deadline': _deadline?.toIso8601String(),
       };
 
@@ -775,15 +843,55 @@ class _EditProjectAdminDialogState extends State<EditProjectAdminDialog> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                ElevatedButton.icon(
-                  onPressed: _pickVideoUrl,
-                  icon: const Icon(Icons.video_library),
-                  label: Text(_videoUrl != null
-                      ? 'Заменить видео: ${_videoUrl!.length > 30 ? _videoUrl!.substring(0, 30) + '...' : _videoUrl}'
-                      : 'Добавить видео'),
+                // Видео - выбор файла или URL
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: _pickVideo,
+                        icon: const Icon(Icons.videocam),
+                        label: Text(_selectedVideoFile != null
+                            ? 'Видео выбрано'
+                            : (_videoUrl != null ? 'Видео URL' : 'Добавить видео из галереи')),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: _pickVideoUrl,
+                        icon: const Icon(Icons.link),
+                        label: const Text('Добавить видео URL'),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 8),
-                if (_videoUrl != null) ...[
+                if (_selectedVideoFile != null) ...[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.green[50],
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Видео файл выбран (будет загружен при сохранении)',
+                            style: TextStyle(fontSize: 12, color: Colors.green),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close, size: 16),
+                          onPressed: _removeVideo,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                if (_videoUrl != null && _selectedVideoFile == null) ...[
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
@@ -808,14 +916,125 @@ class _EditProjectAdminDialogState extends State<EditProjectAdminDialog> {
                   ),
                   const SizedBox(height: 8),
                 ],
-                RowsButtonRow(
-                  label: 'Добавить изображения',
-                  onPressed: _pickImage,
-                  selected: _selectedImages.isNotEmpty || _selectedImageFile != null,
-                  items: _selectedImages,
-                  onRemove: _removeImage,
-                  imageFile: _selectedImageFile,
+                // Изображения
+                ElevatedButton.icon(
+                  onPressed: _pickImages,
+                  icon: const Icon(Icons.add_photo_alternate),
+                  label: Text(_selectedImageFiles.isNotEmpty
+                      ? 'Выбрано ${_selectedImageFiles.length} изображений'
+                      : 'Добавить изображения из галереи'),
                 ),
+                const SizedBox(height: 8),
+                if (_selectedImageFiles.isNotEmpty) ...[
+                  SizedBox(
+                    height: 90,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _selectedImageFiles.length,
+                      itemBuilder: (context, index) {
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Stack(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.file(
+                                  _selectedImageFiles[index],
+                                  width: 80,
+                                  height: 80,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              Positioned(
+                                top: 2,
+                                right: 2,
+                                child: GestureDetector(
+                                  onTap: () => _removeImage(index),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(2),
+                                    decoration: const BoxDecoration(
+                                      color: Colors.red,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.close,
+                                      color: Colors.white,
+                                      size: 14,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                if (_selectedImages.isNotEmpty) ...[
+                  Text('Текущие изображения:', style: Theme.of(context).textTheme.bodySmall),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 90,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _selectedImages.length > 5 ? 5 : _selectedImages.length,
+                      itemBuilder: (context, index) {
+                        final url = _selectedImages[index];
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Stack(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.network(
+                                  url,
+                                  width: 80,
+                                  height: 80,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) => Container(
+                                    width: 80,
+                                    height: 80,
+                                    color: Colors.grey[200],
+                                    child: const Icon(Icons.broken_image),
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                top: 2,
+                                right: 2,
+                                child: GestureDetector(
+                                  onTap: () => _removeImage(_selectedImageFiles.length + index),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(2),
+                                    decoration: const BoxDecoration(
+                                      color: Colors.red,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.close,
+                                      color: Colors.white,
+                                      size: 14,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                if (_isUploading)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(16),
+                      child: CircularProgressIndicator(),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -836,97 +1055,6 @@ class _EditProjectAdminDialogState extends State<EditProjectAdminDialog> {
                 )
               : const Text('Сохранить'),
         ),
-      ],
-    );
-  }
-}
-
-class RowsButtonRow extends StatelessWidget {
-  final String label;
-  final Future<void> Function() onPressed;
-  final bool selected;
-  final List<String> items;
-  final void Function(int) onRemove;
-  final File? imageFile;
-
-  const RowsButtonRow({
-    required this.label,
-    required this.onPressed,
-    required this.selected,
-    required this.items,
-    required this.onRemove,
-    this.imageFile,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        TextButton.icon(
-          onPressed: onPressed,
-          icon: Icon(selected ? Icons.check_circle : Icons.image),
-          label: Text(label),
-        ),
-        if (imageFile != null) ...[
-          const SizedBox(height: 8),
-          Container(
-            height: 80,
-            width: 80,
-            decoration: BoxDecoration(
-              color: Colors.grey[200],
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Image.file(
-                imageFile!,
-                fit: BoxFit.cover,
-              ),
-            ),
-            padding: const EdgeInsets.all(4),
-          ),
-          const SizedBox(height: 8),
-        ],
-        ...items.take(5).toList().asMap().entries.map((entry) {
-          final index = entry.key;
-          final url = entry.value;
-          return Padding(
-            padding: const EdgeInsets.only(right: 8, bottom: 8),
-            child: Stack(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Image.network(
-                    url,
-                    width: 80,
-                    height: 80,
-                    fit: BoxFit.cover,
-                  ),
-                ),
-                Positioned(
-                  top: 2,
-                  right: 2,
-                  child: GestureDetector(
-                    onTap: () => onRemove(index),
-                    child: Container(
-                      padding: const EdgeInsets.all(2),
-                      decoration: const BoxDecoration(
-                        color: Colors.red,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.close,
-                        color: Colors.white,
-                        size: 14,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        }),
       ],
     );
   }
