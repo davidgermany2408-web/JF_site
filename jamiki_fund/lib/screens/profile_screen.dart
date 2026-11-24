@@ -10,6 +10,7 @@ import 'login_screen.dart';
 import 'edit_profile_screen.dart';
 import 'my_projects_screen.dart';
 import 'favorites_screen.dart';
+import 'admin/admin_moderation_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -500,6 +501,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             subtitle: themeProvider.themeModeName,
                             onTap: () => _showThemeDialog(context, themeProvider),
                           );
+                        },
+                      ),
+                      Consumer<AuthProvider>(
+                        builder: (context, authProvider, child) {
+                          if (authProvider.user?.isAdmin == true) {
+                            return _buildActionCard(
+                              icon: Icons.admin_panel_settings_rounded,
+                              title: 'Админ-панель',
+                              subtitle: 'Модерация проектов, видео, фото',
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => const AdminModerationScreen(),
+                                  ),
+                                );
+                              },
+                            );
+                          }
+                          return const SizedBox.shrink();
                         },
                       ),
                       const SizedBox(height: 10),
