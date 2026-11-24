@@ -331,15 +331,15 @@ class _ReelItemState extends State<_ReelItem> {
     if (_isInitializing || _videoError) {
       return;
     }
-    
+
     // Инициализируем только если это текущий элемент
     if (!widget.isCurrent) {
       return;
     }
-    
+
     // videoUrl уже нормализован в модели Project
     final videoUrl = widget.project.videoUrl!;
-    
+
     // Проверяем URL
     if (!videoUrl.startsWith('http://') && !videoUrl.startsWith('https://')) {
       if (mounted) {
@@ -349,16 +349,27 @@ class _ReelItemState extends State<_ReelItem> {
       }
       return;
     }
-    
+
+    // YouTube URLs не могут быть воспроизведены напрямую VideoPlayerController
+    // Показываем изображение вместо видео для YouTube ссылок
+    if (videoUrl.contains('youtube.com') || videoUrl.contains('youtu.be')) {
+      if (mounted) {
+        setState(() {
+          _videoError = true; // Will show image fallback
+        });
+      }
+      return;
+    }
+
     _isInitializing = true;
     if (mounted) {
       setState(() {});
     }
-    
+
     try {
       // Пытаемся получить кэшированный файл
       File? cachedFile = await _videoCacheService.getCachedVideoFile(videoUrl);
-      
+
       VideoPlayerController controller;
       if (cachedFile != null && await cachedFile.exists()) {
         // Используем кэшированный файл - загрузка будет мгновенной
@@ -384,11 +395,11 @@ class _ReelItemState extends State<_ReelItem> {
         // Предзагружаем видео в кэш в фоне
         _videoCacheService.preloadVideo(videoUrl);
       }
-      
+
       _videoPlayerController = controller;
       await _videoPlayerController!.initialize();
       _videoPlayerController!.setLooping(true);
-      
+
       if (mounted) {
         setState(() {
           _isInitializing = false;
