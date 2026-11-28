@@ -8,6 +8,7 @@ import '../widgets/loading_animation.dart';
 import 'project_detail_screen.dart';
 import 'create_project_screen.dart';
 import 'edit_project_screen.dart';
+import 'project_volunteers_screen.dart';
 
 class MyProjectsScreen extends StatefulWidget {
   const MyProjectsScreen({super.key});
@@ -377,6 +378,35 @@ class _MyProjectCard extends StatelessWidget {
                       Text('${project.volunteersCount}'),
                     ],
                   ),
+                  if (project.volunteersCount > 0) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => ProjectVolunteersScreen(
+                                projectId: project.id,
+                                projectTitle: project.title,
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.volunteer_activism, size: 18),
+                        label: const Text('Просмотреть волонтеров'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.green[700],
+                          side: BorderSide(color: Colors.green[700]!),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                   // Показываем причину отклонения, если проект отклонен
                   if (project.moderationStatus == 'rejected' && project.moderationNotes != null && project.moderationNotes!.isNotEmpty) ...[
                     const SizedBox(height: 12),

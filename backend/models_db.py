@@ -173,6 +173,12 @@ class VolunteerParticipationDB(Base):
     user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
     user_name = Column(String, nullable=False)  # Имя пользователя на момент присоединения
     user_avatar = Column(String, nullable=True)  # Аватар на момент присоединения
+    # Поля формы волонтера
+    volunteer_phone = Column(String, nullable=True)  # Телефон
+    volunteer_email = Column(String, nullable=True)  # Email
+    volunteer_skills = Column(String, nullable=True)  # Навыки/Опыт
+    volunteer_motivation = Column(String, nullable=True)  # Мотивация/Почему хочет помочь
+    volunteer_availability = Column(String, nullable=True)  # Доступность (дни/часы)
     status = Column(String, default="active", nullable=False, index=True)  # active, completed, cancelled
     joined_at = Column(DateTime, default=func.now(), nullable=False, index=True)
     completed_at = Column(DateTime, nullable=True)

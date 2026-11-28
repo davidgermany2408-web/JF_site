@@ -273,11 +273,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           }
 
           return SingleChildScrollView(
+            padding: EdgeInsets.zero,
             child: Column(
               children: [
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 30),
+                  // Remove top padding that caused the dark block, use safe area handling differently
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 30),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
                       begin: Alignment.topLeft,
@@ -302,6 +304,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   child: Column(
                     children: [
+                      // Add top padding only for content, not the gradient itself
+                      const SizedBox(height: 4),
                       Row(
                         children: [
                           const Text(
@@ -336,7 +340,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 28),
+                      const SizedBox(height: 24),
                       Container(
                         padding: const EdgeInsets.all(5),
                         decoration: BoxDecoration(

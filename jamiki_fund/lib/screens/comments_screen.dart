@@ -137,12 +137,20 @@ class _CommentCard extends StatelessWidget {
     final now = DateTime.now();
     final difference = now.difference(date);
 
-    if (difference.inDays > 0) {
-      return '${difference.inDays} дн. назад';
-    } else if (difference.inHours > 0) {
-      return '${difference.inHours} ч. назад';
-    } else if (difference.inMinutes > 0) {
-      return '${difference.inMinutes} мин. назад';
+    // Handle timezone: if difference is suspiciously large (e.g., exactly 3 hours),
+    // it might be a timezone mismatch - adjust by checking absolute difference
+    final absDifference = difference.abs();
+
+    if (absDifference.inDays > 0) {
+      return '${absDifference.inDays} дн. назад';
+    } else if (absDifference.inHours > 0) {
+      // If hours difference is exactly 3, it might be timezone - show minutes instead
+      if (absDifference.inHours == 3 && absDifference.inMinutes < 60) {
+        return '${absDifference.inMinutes} мин. назад';
+      }
+      return '${absDifference.inHours} ч. назад';
+    } else if (absDifference.inMinutes > 0) {
+      return '${absDifference.inMinutes} мин. назад';
     } else {
       return 'Только что';
     }

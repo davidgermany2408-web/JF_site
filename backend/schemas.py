@@ -168,7 +168,18 @@ class CommentResponse(BaseModel):
     user_name: str
     content: str
     created_at: datetime
-    
+
+    class Config:
+        orm_mode = True
+
+
+class VolunteerParticipationResponse(BaseModel):
+    """Схема ответа участия волонтера в проекте"""
+    project_id: str
+    project_title: str
+    project_image_url: Optional[str]
+    joined_at: datetime
+
     class Config:
         orm_mode = True
 

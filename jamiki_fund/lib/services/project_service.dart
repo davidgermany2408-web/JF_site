@@ -193,11 +193,24 @@ class ProjectService {
 
   // === Методы для волонтерского участия ===
 
-  Future<void> joinProject(String projectId, String userId) async {
+  Future<void> joinProject(String projectId, String userId, {
+    String? phone,
+    String? email,
+    String? skills,
+    String? motivation,
+    String? availability,
+  }) async {
     try {
       await _dio.post(
         '/api/v1/projects/$projectId/join',
-        queryParameters: {'user_id': userId},
+        data: {
+          'user_id': userId,
+          'volunteer_phone': phone,
+          'volunteer_email': email,
+          'volunteer_skills': skills,
+          'volunteer_motivation': motivation,
+          'volunteer_availability': availability,
+        },
       );
     } catch (e) {
       throw Exception(ApiErrorHelper.getErrorMessage(e));
@@ -231,6 +244,31 @@ class ProjectService {
       final response = await _dio.get('/api/v1/projects/$projectId/volunteers');
       final List<dynamic> data = response.data as List<dynamic>;
       return data.map((json) => json as Map<String, dynamic>).toList();
+    } catch (e) {
+      throw Exception(ApiErrorHelper.getErrorMessage(e));
+    }
+  }
+
+  Future<Map<String, dynamic>?> getVolunteerParticipation(String projectId, String userId) async {
+    try {
+      final response = await _dio.get('/api/v1/projects/$projectId/volunteers');
+      final List<dynamic> data = response.data as List<dynamic>;
+      for (var item in data) {
+        if (item['user_id'] == userId) {
+          return item as Map<String, dynamic>;
+        }
+      }
+      return null;
+    } catch (e) {
+      throw Exception(ApiErrorHelper.getErrorMessage(e));
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> getUserVolunteerProjects(String userId) async {
+    try {
+      final response = await _dio.get('/api/v1/volunteer/$userId/projects');
+      final List<dynamic> data = response.data as List<dynamic>;
+      return List<Map<String, dynamic>>.from(data);
     } catch (e) {
       throw Exception(ApiErrorHelper.getErrorMessage(e));
     }

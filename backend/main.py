@@ -24,6 +24,7 @@ from schemas import (
     UserRegister, UserLogin, UserResponse, UserUpdate,
     ProjectCreate, ProjectResponse, ProjectModerate, ProjectPublish, ProjectUpdate,
     CommentCreate, CommentResponse,
+    VolunteerParticipationResponse,
     # DonationCreate, DonationResponse,  # Закомментировано - переход на волонтерскую платформу
     SessionResponse,
     ForgotPasswordRequest, ResetPasswordRequest, DeviceTokenRequest
@@ -1140,11 +1141,23 @@ async def get_favorites(token: str = Query(...), db: Session = Depends(get_db)):
     return [ProjectResponse.from_orm(p) for p in projects]
 
 
+from pydantic import BaseModel
+
+class VolunteerJoinRequest(BaseModel):
+    """Схема данных для присоединения волонтера с формой"""
+    user_id: str
+    volunteer_phone: Optional[str] = None
+    volunteer_email: Optional[str] = None
+    volunteer_skills: Optional[str] = None
+    volunteer_motivation: Optional[str] = None
+    volunteer_availability: Optional[str] = None
+
+
 # ==================== Волонтерское участие ====================
 
 @app.post("/api/v1/projects/{project_id}/join")
-async def join_project(project_id: str, user_id: str = Query(...), db: Session = Depends(get_db)):
-    """Присоединиться к проекту как волонтер"""
+async def join_project(project_id: str, request: VolunteerJoinRequest, db: Session = Depends(get_db)):
+    """Присоединиться к проекту как волонтер с заполнением формы"""
     project = DatabaseService.get_project_by_id(db, project_id)
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
@@ -1153,7 +1166,14 @@ async def join_project(project_id: str, user_id: str = Query(...), db: Session =
         raise HTTPException(status_code=400, detail="Project is not published")
 
     try:
-        participation = DatabaseService.join_project(db, project_id, user_id)
+        participation = DatabaseService.join_project(
+            db, project_id, request.user_id,
+            volunteer_phone=request.volunteer_phone,
+            volunteer_email=request.volunteer_email,
+            volunteer_skills=request.volunteer_skills,
+            volunteer_motivation=request.volunteer_motivation,
+            volunteer_availability=request.volunteer_availability,
+        )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -1163,8 +1183,8 @@ async def join_project(project_id: str, user_id: str = Query(...), db: Session =
     await cache_service.delete_pattern("projects:list:*")
 
     # Push notification to project creator
-    if project.creator_id != user_id:
-        volunteer = DatabaseService.get_user_by_id(db, user_id)
+    if project.creator_id != request.user_id:
+        volunteer = DatabaseService.get_user_by_id(db, request.user_id)
         volunteer_name = volunteer.name if volunteer else "Волонтер"
         _send_push_to_user(
             db=db,
@@ -1228,13 +1248,51 @@ async def check_volunteer(project_id: str, user_id: str, db: Session = Depends(g
 
 @app.get("/api/v1/projects/{project_id}/volunteers", response_model=List[dict])
 async def get_project_volunteers(project_id: str, db: Session = Depends(get_db)):
-    """Получить список волонтеров проекта"""
+    """Получить список волонтеров проекта с данными формы"""
     project = DatabaseService.get_project_by_id(db, project_id)
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
 
     volunteers = DatabaseService.get_project_volunteers(db, project_id)
-    return volunteers
+    return [
+        {
+            "id": v.id,
+            "project_id": v.project_id,
+            "user_id": v.user_id,
+            "user_name": v.user_name,
+            "user_avatar": v.user_avatar,
+            "volunteer_phone": v.volunteer_phone,
+            "volunteer_email": v.volunteer_email,
+            "volunteer_skills": v.volunteer_skills,
+            "volunteer_motivation": v.volunteer_motivation,
+            "volunteer_availability": v.volunteer_availability,
+            "status": v.status,
+            "joined_at": v.joined_at.isoformat() if v.joined_at else None,
+            "completed_at": v.completed_at.isoformat() if v.completed_at else None,
+        }
+        for v in volunteers
+    ]
+
+
+@app.get("/api/v1/volunteer/{user_id}/projects", response_model=List[VolunteerParticipationResponse])
+async def get_user_volunteer_projects(user_id: str, db: Session = Depends(get_db)):
+    """Получить список проектов, в которых участвовал волонтер"""
+    participations = DatabaseService.get_user_volunteer_projects(db, user_id)
+    result = []
+    for p in participations:
+        project = DatabaseService.get_project_by_id(db, p.project_id)
+        project_title = project.title if project else p.user_name  # fallback
+        # Get first image if available
+        project_image_url = None
+        if project and project.imageUrls and len(project.imageUrls) > 0:
+            project_image_url = project.imageUrls[0]
+        result.append(VolunteerParticipationResponse(
+            project_id=p.project_id,
+            project_title=project_title,
+            project_image_url=project_image_url,
+            joined_at=p.joined_at if p.joined_at else datetime.now(),
+        ))
+    return result
 
 
 # ==================== Уведомления и FCM ====================

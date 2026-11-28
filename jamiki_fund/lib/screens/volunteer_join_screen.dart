@@ -5,6 +5,7 @@ import '../providers/project_provider.dart';
 import '../services/project_service.dart';
 import '../theme/app_theme.dart';
 import '../models/project.dart';
+import 'volunteer_join_form_screen.dart';
 
 class VolunteerJoinScreen extends StatefulWidget {
   final String projectId;
@@ -60,52 +61,23 @@ class _VolunteerJoinScreenState extends State<VolunteerJoinScreen> {
     }
   }
 
-  Future<void> _joinProject() async {
-    final authProvider = context.read<AuthProvider>();
-    if (!authProvider.isAuthenticated || authProvider.token == null || authProvider.user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Необходима авторизация')),
-      );
-      return;
-    }
-
-    setState(() => _isLoading = true);
-
-    try {
-      await _projectService.joinProject(widget.projectId, authProvider.user!.id);
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Вы успешно присоединились к проекту!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-
-        // Обновляем состояние
+  void _openJoinForm() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => VolunteerJoinFormScreen(
+          projectId: widget.projectId,
+          project: _project,
+        ),
+      ),
+    ).then((result) {
+      if (result == true && mounted) {
         setState(() {
           _isAlreadyVolunteer = true;
         });
-
-        // Обновляем проект в провайдере
         context.read<ProjectProvider>().loadProject(widget.projectId);
-
-        Navigator.pop(context, true);
       }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Ошибка: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
-    }
+    });
   }
 
   Future<void> _leaveProject() async {
@@ -272,7 +244,7 @@ class _VolunteerJoinScreenState extends State<VolunteerJoinScreen> {
                                 Icon(Icons.calendar_today, color: Colors.grey[600], size: 20),
                                 const SizedBox(width: 8),
                                 Text(
-                                  'Набор до: ${deadline!.day}.${deadline!.month}.${deadline!.year}',
+                                  'Набор до: ${deadline.day}.${deadline.month}.${deadline.year}',
                                   style: TextStyle(fontSize: 14, color: Colors.grey[600]),
                                 ),
                               ],
@@ -352,7 +324,7 @@ class _VolunteerJoinScreenState extends State<VolunteerJoinScreen> {
                     ),
                   ] else ...[
                     AppTheme.gradientButton(
-                      onPressed: _isLoading ? null : () => _joinProject(),
+                      onPressed: _isLoading ? null : _openJoinForm,
                       child: _isLoading
                           ? const SizedBox(
                               height: 24,
@@ -363,7 +335,7 @@ class _VolunteerJoinScreenState extends State<VolunteerJoinScreen> {
                               ),
                             )
                           : const Text(
-                              'Присоединиться',
+                              'Заполнить анкету и присоединиться',
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w600,
@@ -381,7 +353,7 @@ class _VolunteerJoinScreenState extends State<VolunteerJoinScreen> {
                         ? 'Вы уже участвуете в этом проекте как волонтёр'
                         : isFull
                             ? 'К сожалению, все места уже заняты'
-                            : 'После присоединения организатор проекта свяжется с вами',
+                            : 'Заполните анкету, и организатор проекта свяжется с вами',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 14,

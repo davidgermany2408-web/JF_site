@@ -150,7 +150,10 @@ class DatabaseService:
     # === Методы для волонтерского участия ===
 
     @staticmethod
-    def join_project(db: Session, project_id: str, user_id: str, user_name: Optional[str] = None, user_avatar: Optional[str] = None) -> VolunteerParticipationDB:
+    def join_project(db: Session, project_id: str, user_id: str, user_name: Optional[str] = None, user_avatar: Optional[str] = None,
+                     volunteer_phone: Optional[str] = None, volunteer_email: Optional[str] = None,
+                     volunteer_skills: Optional[str] = None, volunteer_motivation: Optional[str] = None,
+                     volunteer_availability: Optional[str] = None) -> VolunteerParticipationDB:
         """Присоединиться к проекту как волонтер (возвращает объект участия или выбрасывает ValueError)"""
 
         project = db.query(ProjectDB).filter(ProjectDB.id == project_id).first()
@@ -185,6 +188,11 @@ class DatabaseService:
             user_id=user_id,
             user_name=user_name,
             user_avatar=user_avatar,
+            volunteer_phone=volunteer_phone,
+            volunteer_email=volunteer_email,
+            volunteer_skills=volunteer_skills,
+            volunteer_motivation=volunteer_motivation,
+            volunteer_availability=volunteer_availability,
             status="active"
         )
         db.add(participation)
