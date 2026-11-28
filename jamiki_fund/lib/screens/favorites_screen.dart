@@ -156,7 +156,6 @@ class _FavoriteProjectCard extends StatelessWidget {
         : 0.0;
 
     return Card(
-      color: Colors.grey[900],
       elevation: 2,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),

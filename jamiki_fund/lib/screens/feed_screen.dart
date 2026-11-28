@@ -485,7 +485,7 @@ class _ReelItemState extends State<_ReelItem> {
       child: Container(
         width: size.width,
         height: size.height,
-        color: Colors.black,
+        color: Theme.of(context).scaffoldBackgroundColor,
         child: Stack(
           fit: StackFit.expand,
           children: [
