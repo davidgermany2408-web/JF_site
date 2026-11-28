@@ -33,6 +33,7 @@ class _EditProjectScreenState extends State<EditProjectScreen> {
     'education',
     'health',
     'environment',
+    'social',
   ];
 
   final Map<String, String> _categoryLabels = const {
@@ -44,6 +45,7 @@ class _EditProjectScreenState extends State<EditProjectScreen> {
     'education': 'Образование',
     'health': 'Здоровье',
     'environment': 'Экология',
+    'social': 'Социальное',
   };
 
   final Map<String, String> _volunteerTypeLabels = const {
@@ -57,6 +59,7 @@ class _EditProjectScreenState extends State<EditProjectScreen> {
     'childcare': 'Работа с детьми',
     'disaster_relief': 'Помощь при ЧС',
     'community': 'Общественная работа',
+    'social': 'Социальное волонтерство',
   };
 
   @override

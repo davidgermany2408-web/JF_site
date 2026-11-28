@@ -133,6 +133,35 @@ def init_db():
                             conn.commit()
                             logger.info("Created index ix_projects_volunteer_type")
 
+                        # Add volunteer form columns to volunteer_participations table (SQLite)
+                        try:
+                            cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='volunteer_participations'")
+                            if cursor.fetchone():
+                                cursor.execute("PRAGMA table_info(volunteer_participations)")
+                                vp_cols = [row[1] for row in cursor.fetchall()]
+                                if 'volunteer_phone' not in vp_cols:
+                                    cursor.execute("ALTER TABLE volunteer_participations ADD COLUMN volunteer_phone VARCHAR")
+                                    conn.commit()
+                                    logger.info("Added volunteer_phone column to volunteer_participations table (SQLite)")
+                                if 'volunteer_email' not in vp_cols:
+                                    cursor.execute("ALTER TABLE volunteer_participations ADD COLUMN volunteer_email VARCHAR")
+                                    conn.commit()
+                                    logger.info("Added volunteer_email column to volunteer_participations table (SQLite)")
+                                if 'volunteer_skills' not in vp_cols:
+                                    cursor.execute("ALTER TABLE volunteer_participations ADD COLUMN volunteer_skills VARCHAR")
+                                    conn.commit()
+                                    logger.info("Added volunteer_skills column to volunteer_participations table (SQLite)")
+                                if 'volunteer_motivation' not in vp_cols:
+                                    cursor.execute("ALTER TABLE volunteer_participations ADD COLUMN volunteer_motivation VARCHAR")
+                                    conn.commit()
+                                    logger.info("Added volunteer_motivation column to volunteer_participations table (SQLite)")
+                                if 'volunteer_availability' not in vp_cols:
+                                    cursor.execute("ALTER TABLE volunteer_participations ADD COLUMN volunteer_availability VARCHAR")
+                                    conn.commit()
+                                    logger.info("Added volunteer_availability column to volunteer_participations table (SQLite)")
+                        except Exception as e:
+                            logger.warning(f"Could not ensure volunteer_participations columns (SQLite): {e}")
+
                     cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='donations'")
                     if cursor.fetchone():
                         cursor.execute("PRAGMA table_info(donations)")
@@ -164,6 +193,37 @@ def init_db():
                         cursor.execute("SELECT 1 FROM pg_indexes WHERE indexname = 'ix_projects_volunteer_type'")
                         if not cursor.fetchone():
                             cursor.execute("CREATE INDEX ix_projects_volunteer_type ON projects(volunteer_type)")
+
+                        # Add volunteer form columns to volunteer_participations table if missing
+                        try:
+                            cursor.execute("""
+                                SELECT column_name
+                                FROM information_schema.columns
+                                WHERE table_name = 'volunteer_participations'
+                            """)
+                            vp_cols = [row[0] for row in cursor.fetchall()]
+                            if 'volunteer_phone' not in vp_cols:
+                                cursor.execute("ALTER TABLE volunteer_participations ADD COLUMN IF NOT EXISTS volunteer_phone VARCHAR")
+                                conn.commit()
+                                logger.info("Added volunteer_phone column to volunteer_participations table")
+                            if 'volunteer_email' not in vp_cols:
+                                cursor.execute("ALTER TABLE volunteer_participations ADD COLUMN IF NOT EXISTS volunteer_email VARCHAR")
+                                conn.commit()
+                                logger.info("Added volunteer_email column to volunteer_participations table")
+                            if 'volunteer_skills' not in vp_cols:
+                                cursor.execute("ALTER TABLE volunteer_participations ADD COLUMN IF NOT EXISTS volunteer_skills VARCHAR")
+                                conn.commit()
+                                logger.info("Added volunteer_skills column to volunteer_participations table")
+                            if 'volunteer_motivation' not in vp_cols:
+                                cursor.execute("ALTER TABLE volunteer_participations ADD COLUMN IF NOT EXISTS volunteer_motivation VARCHAR")
+                                conn.commit()
+                                logger.info("Added volunteer_motivation column to volunteer_participations table")
+                            if 'volunteer_availability' not in vp_cols:
+                                cursor.execute("ALTER TABLE volunteer_participations ADD COLUMN IF NOT EXISTS volunteer_availability VARCHAR")
+                                conn.commit()
+                                logger.info("Added volunteer_availability column to volunteer_participations table")
+                        except Exception as e:
+                            logger.warning(f"Could not ensure volunteer_participations columns: {e}")
                         conn.commit()
                     except Exception as e:
                         logger.warning(f"Could not ensure columns (use Alembic migrations in production): {e}")

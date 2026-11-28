@@ -37,6 +37,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
     'education',
     'health',
     'environment',
+    'social',
   ];
 
   final Map<String, String> _categoryLabels = {
@@ -48,6 +49,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
     'education': 'Образование',
     'health': 'Здоровье',
     'environment': 'Экология',
+    'social': 'Социальное',
   };
 
   final List<String> _volunteerTypes = [
@@ -61,6 +63,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
     'childcare',
     'disaster_relief',
     'community',
+    'social',
   ];
 
   final Map<String, String> _volunteerTypeLabels = {
@@ -74,6 +77,7 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
     'childcare': 'Работа с детьми',
     'disaster_relief': 'Помощь при ЧС',
     'community': 'Общественная работа',
+    'social': 'Социальное волонтерство',
   };
 
   @override
@@ -254,8 +258,8 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Создать волонтерский проект'),
         automaticallyImplyLeading: false,
+        title: const Text('Создать волонтерский проект'),
       ),
       body: SafeArea(
         child: SingleChildScrollView(

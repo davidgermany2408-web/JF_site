@@ -35,15 +35,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: const Text('Избранное'),
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
       ),
-      backgroundColor: Colors.black,
       body: SafeArea(
         child: Consumer2<AuthProvider, FavoriteProvider>(
           builder: (context, authProvider, favoriteProvider, child) {

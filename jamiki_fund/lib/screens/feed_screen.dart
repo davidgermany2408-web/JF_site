@@ -97,7 +97,6 @@ class FeedScreenState extends State<FeedScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
       body: SafeArea(
         child: Consumer<ProjectProvider>(
           builder: (context, provider, child) {
