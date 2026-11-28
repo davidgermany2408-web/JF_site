@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func, and_, or_
 from typing import List, Optional
 from datetime import datetime
-from models_db import UserDB, ProjectDB, CommentDB, LikeDB, SessionDB, FavoriteDB, DeviceTokenDB, VolunteerParticipationDB
+from models_db import UserDB, ProjectDB, CommentDB, LikeDB, SessionDB, FavoriteDB, DeviceTokenDB, VolunteerParticipationDB, MediaDB
 import logging
 
 logger = logging.getLogger(__name__)
