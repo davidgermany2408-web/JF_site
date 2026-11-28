@@ -37,7 +37,6 @@ class _MyProjectsScreenState extends State<MyProjectsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        automaticallyImplyLeading: false,
         title: const Text('Мои проекты'),
       ),
       body: SafeArea(

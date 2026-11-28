@@ -48,6 +48,7 @@ class _MainScreenState extends State<MainScreen> {
     required VoidCallback onTap,
   }) {
     final bool isSelected = _currentIndex == index;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Expanded(
       child: GestureDetector(
@@ -63,12 +64,14 @@ class _MainScreenState extends State<MainScreen> {
           ),
           decoration: BoxDecoration(
             gradient: isSelected ? AppTheme.primaryGradient : null,
-            color: isSelected ? null : Colors.white.withOpacity(0.05),
+            color: isSelected
+                ? null
+                : (isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.03)),
             borderRadius: BorderRadius.circular(isSelected ? 22 : 20),
             border: Border.all(
               color: isSelected
-                  ? Colors.white.withOpacity(0.22)
-                  : Colors.white.withOpacity(0.08),
+                  ? (isDark ? Colors.white.withOpacity(0.22) : AppTheme.primaryCyan.withOpacity(0.3))
+                  : (isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.05)),
             ),
             boxShadow: isSelected
                 ? [
@@ -86,7 +89,9 @@ class _MainScreenState extends State<MainScreen> {
             scale: isSelected ? 1.12 : 1,
             child: Icon(
               icon,
-              color: isSelected ? Colors.white : Colors.white70,
+              color: isSelected
+                  ? Colors.white
+                  : (isDark ? Colors.white70 : AppTheme.primaryDarkBlue.withOpacity(0.7)),
               size: isSelected ? 30 : 24,
             ),
           ),
@@ -163,20 +168,19 @@ class _MainScreenState extends State<MainScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          const Color(0xCC000F1A),
-                          const Color(0xCC001F2E),
-                          const Color(0xCC003650),
-                        ],
-                      ),
+                      color: Theme.of(context).bottomNavigationBarTheme.backgroundColor?.withOpacity(0.95)
+                          ?? Theme.of(context).scaffoldBackgroundColor.withOpacity(0.95),
                       borderRadius: BorderRadius.circular(28),
-                      border: Border.all(color: Colors.white.withOpacity(0.12)),
+                      border: Border.all(
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white.withOpacity(0.12)
+                            : Colors.black.withOpacity(0.08),
+                      ),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.22),
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? Colors.black.withOpacity(0.22)
+                              : Colors.black.withOpacity(0.1),
                           blurRadius: 26,
                           offset: const Offset(0, 10),
                         ),
