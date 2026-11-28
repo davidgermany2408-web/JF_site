@@ -235,4 +235,15 @@ class ProjectService {
       throw Exception(ApiErrorHelper.getErrorMessage(e));
     }
   }
+
+  Future<void> deleteProject(String projectId, String token) async {
+    try {
+      await _dio.delete(
+        '/api/v1/projects/$projectId',
+        options: Options(headers: {'Authorization': 'Bearer $token'}),
+      );
+    } catch (e) {
+      throw Exception(ApiErrorHelper.getErrorMessage(e));
+    }
+  }
 }

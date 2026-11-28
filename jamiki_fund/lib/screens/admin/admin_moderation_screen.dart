@@ -147,6 +147,55 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
     }
   }
 
+  Future<void> _deleteProject(Project project) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Удалить проект?'),
+        content: Text(
+          'Проект "${project.title}" будет безвозвратно удален. Это действие нельзя отменить.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Отмена'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('Удалить', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      setState(() => _isLoading = true);
+      try {
+        final authProvider = context.read<AuthProvider>();
+        if (!authProvider.isAuthenticated || authProvider.token == null) {
+          throw Exception('Необходима авторизация');
+        }
+
+        await _projectService.deleteProject(project.id, authProvider.token!);
+        await _loadProjects();
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Проект удален')),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Ошибка: $e')),
+          );
+        }
+      }
+      setState(() => _isLoading = false);
+    }
+  }
+
   Future<void> _updateProjectModeration(String projectId, String status, String? notes) async {
     final authProvider = context.read<AuthProvider>();
     if (!authProvider.isAuthenticated || authProvider.token == null) {
@@ -208,6 +257,7 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
                         onEdit: _openEditDialog,
                         onApprove: _approveProject,
                         onReject: _rejectProject,
+                        onDelete: _deleteProject,
                       ),
                       const Divider(height: 32),
                       _buildSection(
@@ -216,6 +266,7 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
                         projects: _approvedProjects,
                         onEdit: _openEditDialog,
                         onApprove: null,
+                        onDelete: _deleteProject,
                       ),
                       const Divider(height: 32),
                       _buildSection(
@@ -224,6 +275,7 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
                         projects: _rejectedProjects,
                         onEdit: _openEditDialog,
                         onApprove: null,
+                        onDelete: _deleteProject,
                       ),
                     ],
                   ),
@@ -238,6 +290,7 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
     required Future<void> Function(Project) onEdit,
     required Future<void> Function(Project)? onApprove,
     Future<void> Function(Project)? onReject,
+    required Future<void> Function(Project) onDelete,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -336,6 +389,13 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
                         tooltip: 'Отклонить',
                         color: Colors.red,
                       ),
+                    // Кнопка удаления для всех проектов (не только pending)
+                    IconButton(
+                      icon: const Icon(Icons.delete, size: 20),
+                      onPressed: () => onDelete(project),
+                      tooltip: 'Удалить',
+                      color: Colors.red,
+                    ),
                   ],
                 ),
               ),
