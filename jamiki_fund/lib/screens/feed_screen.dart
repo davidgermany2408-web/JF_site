@@ -6,7 +6,6 @@ import 'dart:io';
 import '../providers/project_provider.dart';
 import '../providers/auth_provider.dart';
 import '../models/project.dart';
-import 'project_detail_screen.dart';
 import 'volunteer_join_screen.dart';
 import 'comments_screen.dart';
 import '../services/project_service.dart';
@@ -31,9 +30,7 @@ class FeedScreenState extends State<FeedScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<ProjectProvider>().loadProjects().then((_) {
-        // Предзагружаем первые несколько видео после загрузки проектов
         _preloadNearbyVideos(0);
-        // Запускаем первое видео после загрузки проектов
         Future.delayed(const Duration(milliseconds: 500), () {
           if (_reelKeys.containsKey(0)) {
             _reelKeys[0]?.currentState?._playVideo();
@@ -44,7 +41,6 @@ class FeedScreenState extends State<FeedScreen> {
   }
 
   void _preloadNearbyVideos(int currentIndex, [List<Project>? projects]) {
-    // Если projects не передан, получаем из Provider
     List<Project> projectsList;
     if (projects != null) {
       projectsList = projects;
@@ -52,8 +48,7 @@ class FeedScreenState extends State<FeedScreen> {
       final provider = Provider.of<ProjectProvider>(context, listen: false);
       projectsList = provider.projects.where((p) => p.isPublished && p.moderationStatus == 'approved').toList();
     }
-    
-    // Предзагружаем текущее видео и соседние (следующие 2)
+
     final videoCacheService = VideoCacheService();
     for (int i = currentIndex; i < currentIndex + 3 && i < projectsList.length; i++) {
       final project = projectsList[i];
@@ -65,7 +60,6 @@ class FeedScreenState extends State<FeedScreen> {
 
   @override
   void dispose() {
-    // Останавливаем все видео перед dispose
     _stopAllVideos();
     _pageController.dispose();
     super.dispose();
@@ -77,12 +71,10 @@ class FeedScreenState extends State<FeedScreen> {
     }
   }
 
-  // Метод для остановки видео при переключении страниц (вызывается из MainScreen)
   void pauseAllVideos() {
     _stopAllVideos();
   }
 
-  // Метод для возобновления текущего видео при возврате на ленту
   void resumeCurrentVideo() {
     if (_reelKeys.containsKey(_currentIndex)) {
       _reelKeys[_currentIndex]?.currentState?._playVideo();
@@ -92,6 +84,7 @@ class FeedScreenState extends State<FeedScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFF001B2B),
       body: Consumer<ProjectProvider>(
         builder: (context, provider, child) {
           if (provider.isLoading && provider.projects.isEmpty) {
@@ -142,12 +135,10 @@ class FeedScreenState extends State<FeedScreen> {
             );
           }
 
-          // Фильтруем только опубликованные проекты
           final publishedProjects = provider.projects
               .where((p) => p.isPublished && p.moderationStatus == 'approved')
               .toList();
-          
-          // Сохраняем список для предзагрузки
+
           _publishedProjects = publishedProjects;
 
           if (publishedProjects.isEmpty) {
@@ -176,22 +167,18 @@ class FeedScreenState extends State<FeedScreen> {
             },
             child: Stack(
               children: [
-                // Вертикальный PageView для полноэкранных проектов (Reels формат)
                 PageView.builder(
                   controller: _pageController,
                   scrollDirection: Axis.vertical,
                   itemCount: publishedProjects.length,
                   onPageChanged: (index) {
-                    // Останавливаем предыдущее видео
                     if (_reelKeys.containsKey(_currentIndex)) {
                       _reelKeys[_currentIndex]?.currentState?._pauseVideo();
                     }
                     setState(() {
                       _currentIndex = index;
                     });
-                    // Предзагружаем соседние видео
                     _preloadNearbyVideos(index, _publishedProjects);
-                    // Запускаем новое видео
                     if (_reelKeys.containsKey(index)) {
                       WidgetsBinding.instance.addPostFrameCallback((_) {
                         _reelKeys[index]?.currentState?._playVideo();
@@ -211,55 +198,9 @@ class FeedScreenState extends State<FeedScreen> {
                     );
                   },
                 ),
-              // Верхняя панель с логотипом и градиентом — логотип смещен на MediaQuery.padding.top
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: Container(
-                  height: 160, // Высота градиента 160px
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black.withOpacity(0.4), // 40% непрозрачности вверху
-                        Colors.black.withOpacity(0.2),
-                        Colors.transparent,
-                      ],
-                      stops: const [0.0, 0.5, 1.0],
-                    ),
-                  ),
-                  child: SafeArea(
-                    bottom: false,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: ShaderMask(
-                        shaderCallback: (bounds) => const LinearGradient(
-                          colors: [Color(0xFF33F0FA), Color(0xFF003650)],
-                        ).createShader(bounds),
-                        child: const Text(
-                          'JamikiFund',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            shadows: [
-                              Shadow(
-                                color: Colors.black54,
-                                blurRadius: 8,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
+              ],
+            ),
+          );
         },
       ),
     );
@@ -289,56 +230,48 @@ class _ReelItemState extends State<_ReelItem> {
   VideoPlayerController? _videoPlayerController;
   bool _videoError = false;
   bool _isInitializing = false;
-  bool _showPauseIcon = false; // Для анимированной иконки паузы
-  
+  bool _showPauseIcon = false;
+
   @override
   void initState() {
     super.initState();
-    // НЕ инициализируем видео сразу - только при переключении на ленту
-    // Видео будет инициализировано в didUpdateWidget когда элемент станет текущим
   }
-  
+
   @override
   void didUpdateWidget(_ReelItem oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Если элемент стал текущим и видео еще не инициализировано
     if (widget.isCurrent != oldWidget.isCurrent) {
       if (widget.isCurrent) {
-        // Если видео есть, но не инициализировано - инициализируем
-        if (widget.project.videoUrl != null && 
+        if (widget.project.videoUrl != null &&
             widget.project.videoUrl!.isNotEmpty &&
             _videoPlayerController == null &&
             !_isInitializing &&
             !_videoError) {
           _initializeVideoPlayer();
-        } else if (_videoPlayerController != null && 
+        } else if (_videoPlayerController != null &&
                    _videoPlayerController!.value.isInitialized) {
           _videoPlayerController!.play();
         }
       } else {
-        // Пауза при скролле
-        if (_videoPlayerController != null && 
+        if (_videoPlayerController != null &&
             _videoPlayerController!.value.isInitialized) {
           _videoPlayerController!.pause();
         }
       }
     }
   }
-  
+
   void _initializeVideoPlayer() async {
     if (_isInitializing || _videoError) {
       return;
     }
 
-    // Инициализируем только если это текущий элемент
     if (!widget.isCurrent) {
       return;
     }
 
-    // videoUrl уже нормализован в модели Project
     final videoUrl = widget.project.videoUrl!;
 
-    // Проверяем URL
     if (!videoUrl.startsWith('http://') && !videoUrl.startsWith('https://')) {
       if (mounted) {
         setState(() {
@@ -348,12 +281,10 @@ class _ReelItemState extends State<_ReelItem> {
       return;
     }
 
-    // YouTube URLs не могут быть воспроизведены напрямую VideoPlayerController
-    // Показываем изображение вместо видео для YouTube ссылок
     if (videoUrl.contains('youtube.com') || videoUrl.contains('youtu.be')) {
       if (mounted) {
         setState(() {
-          _videoError = true; // Will show image fallback
+          _videoError = true;
         });
       }
       return;
@@ -365,12 +296,10 @@ class _ReelItemState extends State<_ReelItem> {
     }
 
     try {
-      // Пытаемся получить кэшированный файл
       File? cachedFile = await _videoCacheService.getCachedVideoFile(videoUrl);
 
       VideoPlayerController controller;
       if (cachedFile != null && await cachedFile.exists()) {
-        // Используем кэшированный файл - загрузка будет мгновенной
         controller = VideoPlayerController.file(
           cachedFile,
           videoPlayerOptions: VideoPlayerOptions(
@@ -379,7 +308,6 @@ class _ReelItemState extends State<_ReelItem> {
           ),
         );
       } else {
-        // Если кэша нет, загружаем из сети
         controller = VideoPlayerController.networkUrl(
           Uri.parse(videoUrl),
           videoPlayerOptions: VideoPlayerOptions(
@@ -390,7 +318,6 @@ class _ReelItemState extends State<_ReelItem> {
             'Range': 'bytes=0-',
           },
         );
-        // Предзагружаем видео в кэш в фоне
         _videoCacheService.preloadVideo(videoUrl);
       }
 
@@ -402,7 +329,6 @@ class _ReelItemState extends State<_ReelItem> {
         setState(() {
           _isInitializing = false;
         });
-        // Автоматически запускаем видео если текущий элемент виден
         if (widget.isCurrent) {
           _videoPlayerController!.play();
         }
@@ -419,7 +345,7 @@ class _ReelItemState extends State<_ReelItem> {
       _videoPlayerController = null;
     }
   }
-  
+
   void _pauseVideo() {
     if (_videoPlayerController != null && _videoPlayerController!.value.isInitialized) {
       _videoPlayerController!.pause();
@@ -429,7 +355,7 @@ class _ReelItemState extends State<_ReelItem> {
   void _playVideo() {
     if (_videoPlayerController != null && _videoPlayerController!.value.isInitialized) {
       _videoPlayerController!.play();
-    } else if (widget.project.videoUrl != null && 
+    } else if (widget.project.videoUrl != null &&
                widget.project.videoUrl!.isNotEmpty &&
                !_isInitializing &&
                !_videoError) {
@@ -441,11 +367,9 @@ class _ReelItemState extends State<_ReelItem> {
     if (_videoPlayerController != null && _videoPlayerController!.value.isInitialized) {
       if (_videoPlayerController!.value.isPlaying) {
         _videoPlayerController!.pause();
-        // Показываем анимированную иконку паузы
         setState(() {
           _showPauseIcon = true;
         });
-        // Скрываем через 1 секунду
         Future.delayed(const Duration(milliseconds: 1000), () {
           if (mounted) {
             setState(() {
@@ -471,291 +395,395 @@ class _ReelItemState extends State<_ReelItem> {
 
   @override
   Widget build(BuildContext context) {
+    final screenHeight = MediaQuery.of(context).size.height;
     final bottomInset = MediaQuery.of(context).padding.bottom;
-    // Высота плавающего меню (капсула 60 + отступ 12) + системный bottom inset
-    final navBarOverlayHeight = 60.0 + 12.0 + bottomInset;
+    // Capsule nav bar: height 75 + bottom margin 12 + system nav bar inset
+    final capsuleBottom = 12.0 + bottomInset;
+    final capsuleTop = screenHeight - 75.0 - capsuleBottom;
 
     return GestureDetector(
       onDoubleTap: _toggleLike,
       onTap: () {
-        // Пауза/воспроизведение по одному нажатию на видео
         if (widget.project.videoUrl != null && widget.project.videoUrl!.isNotEmpty) {
           _togglePlayPause();
         }
       },
-      // Убираем фиксированный Container — Stack с fit: StackFit.expand сам заполнит viewport PageView
       child: Stack(
         fit: StackFit.expand,
         children: [
-            // Основное медиа (видео или изображение)
-            _buildMedia(),
+          // Полноэкранное видео/изображение
+          _buildMedia(),
 
-            // Анимированная иконка паузы
-            if (_showPauseIcon && widget.project.videoUrl != null && widget.project.videoUrl!.isNotEmpty)
-              Center(
-                child: AnimatedOpacity(
-                  opacity: _showPauseIcon ? 1.0 : 0.0,
+          // Иконка паузы при тапе
+          if (_showPauseIcon && widget.project.videoUrl != null && widget.project.videoUrl!.isNotEmpty)
+            Center(
+              child: AnimatedOpacity(
+                opacity: _showPauseIcon ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 200),
+                child: AnimatedScale(
+                  scale: _showPauseIcon ? 1.0 : 0.8,
                   duration: const Duration(milliseconds: 200),
-                  child: AnimatedScale(
-                    scale: _showPauseIcon ? 1.0 : 0.8,
-                    duration: const Duration(milliseconds: 200),
-                    child: const Icon(
-                      Icons.pause_circle_filled,
-                      size: 80,
-                      color: Colors.white,
-                    ),
+                  child: const Icon(
+                    Icons.pause_circle_filled,
+                    size: 80,
+                    color: Colors.white,
                   ),
                 ),
               ),
+            ),
 
-            // Градиент снизу для читаемости текста — 40% высоты экрана, 70% непрозрачности внизу
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final screenHeight = MediaQuery.of(context).size.height;
-                  final gradientHeight = screenHeight * 0.4; // 40% высоты экрана
-                  return Container(
-                    height: gradientHeight,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.bottomCenter,
-                        end: Alignment.topCenter,
-                        colors: [
-                          Colors.black.withOpacity(0.7), // 70% внизу
-                          Colors.black.withOpacity(0.35),
-                          Colors.transparent,
+          // ГРАДИЕНТ СВЕРХУ — ~150px для автора/никнейма (под статус-баром)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: Container(
+              height: 150,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withOpacity(0.6),
+                    Colors.black.withOpacity(0.3),
+                    Colors.transparent,
+                  ],
+                  stops: const [0.0, 0.7, 1.0],
+                ),
+              ),
+            ),
+          ),
+
+          // ЛОГО JAMIKIFUND СЛЕВА СВЕРХУ (внутри градиента, с учётом статус-бара)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Row(
+                  children: [
+                    // Логотип JamikiFund
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF33F0FA), Color(0xFF003650)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF33F0FA).withOpacity(0.5),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
                         ],
-                        stops: const [0.0, 0.6, 1.0],
+                      ),
+                      child: const Center(
+                        child: Icon(
+                          Icons.volunteer_activism,
+                          color: Colors.white,
+                          size: 20,
+                        ),
                       ),
                     ),
-                  );
-                },
+                    const SizedBox(width: 10),
+                    const Text(
+                      'JamikiFund',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        shadows: [
+                          Shadow(color: Colors.black87, blurRadius: 4),
+                        ],
+                      ),
+                    ),
+                    const Spacer(),
+                  ],
+                ),
               ),
             ),
+          ),
 
-            // Информация о проекте справа
-            Positioned(
-              right: 12,
-              bottom: 116 + navBarOverlayHeight, // отступ под плавающим меню (поднято выше)
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+          // АВТОР СВЕРХУ СЛЕВА (под логотипом) — username + верификация
+          Positioned(
+            top: 85,
+            left: 0,
+            right: 0,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+              child: Row(
                 children: [
-                  // Аватар создателя
-                  _buildCreatorAvatar(),
-                  const SizedBox(height: 20),
-
-                  // Лайк
-                  _buildActionButton(
-                    icon: _isLiked ? Icons.favorite : Icons.favorite_border,
-                    color: _isLiked ? Colors.red : Colors.white,
-                    count: widget.project.likesCount + (_isLiked ? 1 : 0),
-                    onTap: _toggleLike,
+                  // Аватар автора
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor: Colors.grey[800],
+                    backgroundImage: widget.project.creatorAvatar != null
+                        ? CachedNetworkImageProvider(widget.project.creatorAvatar!)
+                        : null,
+                    child: widget.project.creatorAvatar == null
+                        ? const Icon(Icons.person, size: 20, color: Colors.white70)
+                        : null,
                   ),
-                  const SizedBox(height: 20),
-
-                  // Комментарии
-                  _buildActionButton(
-                    icon: Icons.comment,
-                    count: widget.project.commentsCount,
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => CommentsScreen(
-                            projectId: widget.project.id,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Волонтерство
-                  _buildActionButton(
-                    icon: Icons.volunteer_activism,
-                    count: widget.project.volunteersCount,
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => VolunteerJoinScreen(
-                            projectId: widget.project.id,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Поделиться
-                  _buildActionButton(
-                    icon: Icons.share,
-                    onTap: () {
-                      // TODO: Реализовать шаринг
-                    },
-                  ),
-                ],
-              ),
-            ),
-
-            // Информация о проекте снизу
-            Positioned(
-              left: 12,
-              bottom: 28 + navBarOverlayHeight, // отступ под плавающим меню (поднято выше)
-              right: 80,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Название создателя
-                  if (widget.project.creatorName != null)
-                    Row(
+                  const SizedBox(width: 10),
+                  // Никнейм + верификация
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          '@${widget.project.creatorName}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            shadows: [
-                              Shadow(
-                                color: Colors.black87,
-                                blurRadius: 4,
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                '@${widget.project.creatorName ?? 'user'}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  shadows: [
+                                    Shadow(color: Colors.black87, blurRadius: 4),
+                                  ],
+                                ),
+                                overflow: TextOverflow.ellipsis,
                               ),
+                            ),
+                            const SizedBox(width: 6),
+                            // Звездочка верификации (как в инсте)
+                            Container(
+                              padding: const EdgeInsets.all(2),
+                              decoration: BoxDecoration(
+                                color: Colors.blue,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.verified,
+                                size: 12,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'JamikiFund • ${_formatDate(widget.project.createdAt)}',
+                          style: TextStyle(
+                            color: Colors.white.withOpacity(0.7),
+                            fontSize: 12,
+                            shadows: [
+                              Shadow(color: Colors.black87, blurRadius: 2),
                             ],
                           ),
                         ),
                       ],
                     ),
-                  const SizedBox(height: 8),
-
-                  // Название проекта
-                  Text(
-                    widget.project.title,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      shadows: [
-                        Shadow(
-                          color: Colors.black87,
-                          blurRadius: 4,
-                        ),
-                      ],
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 8),
-
-                  // Описание (сокращенное)
-                  Text(
-                    widget.project.description,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      shadows: [
-                        Shadow(
-                          color: Colors.black87,
-                          blurRadius: 4,
-                        ),
-                      ],
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Прогресс волонтеров
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.black54,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              '${widget.project.volunteersCount}',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            Text(
-                              'из ${widget.project.maxVolunteers} волонтеров',
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: LinearProgressIndicator(
-                            value: widget.project.maxVolunteers > 0
-                                ? widget.project.volunteersCount / widget.project.maxVolunteers
-                                : 0,
-                            minHeight: 6,
-                            backgroundColor: Colors.white24,
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                              Colors.green,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${widget.project.maxVolunteers > 0 ? ((widget.project.volunteersCount / widget.project.maxVolunteers) * 100).toStringAsFixed(1) : 0}% заполнено',
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  // Кнопка "Подписаться" / "Following"
+                  _buildFollowButton(),
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+
+          // ПРАВАЯ КОЛОНКА ДЕЙСТВИЙ (Like, Comment, Support, Share, More)
+          // Темные полупрозрачные круглые кнопки ~52dp каждая
+          // Позиционируем относительно верха капсулы (capsuleTop), чтобы не прыгать
+          Positioned(
+            right: 12,
+            top: capsuleTop - 320, // 5 кнопок * 52 + 4 gaps * 20 + 16 + 24(avatar) ≈ 320dp выше капсулы
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _ReelActionButton(
+                  icon: _isLiked ? Icons.favorite : Icons.favorite_border,
+                  count: widget.project.likesCount + (_isLiked ? 1 : 0),
+                  isActive: _isLiked,
+                  activeColor: Colors.red,
+                  onTap: _toggleLike,
+                ),
+                const SizedBox(height: 20),
+                _ReelActionButton(
+                  icon: Icons.mode_comment_outlined,
+                  count: widget.project.commentsCount,
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => CommentsScreen(
+                          projectId: widget.project.id,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 20),
+                _ReelActionButton(
+                  icon: Icons.volunteer_activism_outlined,
+                  count: widget.project.volunteersCount,
+                  label: 'Поддержать',
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => VolunteerJoinScreen(
+                          projectId: widget.project.id,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 20),
+                _ReelActionButton(
+                  icon: Icons.share_outlined,
+                  onTap: () {
+                    // TODO: Share
+                  },
+                ),
+                const SizedBox(height: 20),
+                _ReelActionButton(
+                  icon: Icons.more_horiz,
+                  onTap: () {
+                    // TODO: More options
+                  },
+                ),
+                const SizedBox(height: 16),
+                // Аватар автора внизу правой колонки (как в Reels)
+                CircleAvatar(
+                  radius: 24,
+                  backgroundColor: Colors.grey[800],
+                  backgroundImage: widget.project.creatorAvatar != null
+                      ? CachedNetworkImageProvider(widget.project.creatorAvatar!)
+                      : null,
+                  child: widget.project.creatorAvatar == null
+                      ? const Icon(Icons.person, size: 26, color: Colors.white70)
+                      : null,
+                ),
+              ],
+            ),
+          ),
+
+          // НИЖНИЙ ГРАДИЕНТ (40% высоты экрана) для читаемости текста
+          // Начинается от capsuleTop и идёт вверх на 40% экрана
+          Positioned(
+            bottom: capsuleBottom + 75.0, // capsuleBottom + capsuleHeight = top of capsule
+            left: 0,
+            right: 0,
+            height: screenHeight * 0.4,
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  colors: [
+                    Colors.black.withOpacity(0.85),
+                    Colors.black.withOpacity(0.5),
+                    Colors.transparent,
+                  ],
+                  stops: const [0.0, 0.5, 1.0],
+                ),
+              ),
+            ),
+          ),
+
+          // НИЖНИЙ БЛОК ИНФОРМАЦИИ (как в Instagram Reels)
+          // Слева: author (@handle), title, description, progress card
+          // Позиционируем над капсулой с отступом
+          Positioned(
+            left: 16,
+            right: 80, // отступ под правую колонку
+            bottom: capsuleBottom + 75.0 + 16, // capsule top + small gap
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Автор + заголовок проекта
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Никнейм + название проекта
+                          RichText(
+                            text: TextSpan(
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                                height: 1.3,
+                                shadows: [Shadow(color: Colors.black87, blurRadius: 4)],
+                              ),
+                              children: [
+                                TextSpan(
+                                  text: '@${widget.project.creatorName ?? 'user'} ',
+                                  style: const TextStyle(fontWeight: FontWeight.w600),
+                                ),
+                                TextSpan(
+                                  text: widget.project.title,
+                                  style: const TextStyle(fontWeight: FontWeight.w400),
+                                ),
+                              ],
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 8),
+                          // Описание
+                          Text(
+                            widget.project.description,
+                            style: TextStyle(
+                              color: Colors.white.withOpacity(0.9),
+                              fontSize: 14,
+                              height: 1.4,
+                              shadows: [Shadow(color: Colors.black87, blurRadius: 3)],
+                            ),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                // Прогресс волонтеров (карточка)
+                _buildVolunteerProgressCard(),
+                const SizedBox(height: 8),
+                // Хэштеги / категория (как в Reels)
+                if (widget.project.category != null)
+                  _buildCategoryTag(),
+              ],
+            ),
+          ),
+
+          // ИНДИКАТОР ПРОГРЕССА ВИДЕО (тонкая линия снизу экрана, над капсулой)
+          if (widget.project.videoUrl != null && widget.project.videoUrl!.isNotEmpty)
+            Positioned(
+              bottom: capsuleBottom + 75.0, // top of capsule
+              left: 0,
+              right: 0,
+              child: _VideoProgressIndicator(
+                controller: _videoPlayerController,
+              ),
+            ),
+        ],
+      ),
     );
   }
 
   Widget _buildMedia() {
-    // ПРИОРИТЕТ: Если есть видео - всегда показываем видео (как в Reels)
-    print('=== BUILD MEDIA ===');
-    print('Project ID: ${widget.project.id}');
-    print('Project videoUrl: ${widget.project.videoUrl}');
-    print('Project imageUrls: ${widget.project.imageUrls}');
-    print('Video controller exists: ${_videoPlayerController != null}');
-    print('Video initialized: ${_videoPlayerController?.value.isInitialized ?? false}');
-    print('Video error: $_videoError');
-    print('Is initializing: $_isInitializing');
-
     if (widget.project.videoUrl != null && widget.project.videoUrl!.isNotEmpty) {
-      print('>>> VIDEO URL DETECTED: ${widget.project.videoUrl}');
-
-      // Если ошибка загрузки видео - показываем изображение как fallback
       if (_videoError) {
-        print('Video error, showing image fallback');
         return _buildImageFallback();
       }
 
-      // Если видео инициализировано - показываем видео
       if (_videoPlayerController != null && _videoPlayerController!.value.isInitialized) {
-        print('Showing video player - initialized');
-        // Полноэкранное видео как в Reels
         return SizedBox.expand(
           child: FittedBox(
             fit: BoxFit.cover,
@@ -767,14 +795,10 @@ class _ReelItemState extends State<_ReelItem> {
           ),
         );
       } else {
-        // Пока загружается видео - показываем placeholder с индикатором загрузки
-        print('Video loading, showing placeholder. isInitializing: $_isInitializing');
         return Stack(
           fit: StackFit.expand,
           children: [
-            // Фоновое изображение (thumbnail) если есть
-            if (widget.project.imageUrls != null &&
-                widget.project.imageUrls!.isNotEmpty)
+            if (widget.project.imageUrls != null && widget.project.imageUrls!.isNotEmpty)
               CachedNetworkImage(
                 imageUrl: widget.project.imageUrls!.first,
                 fit: BoxFit.cover,
@@ -784,15 +808,11 @@ class _ReelItemState extends State<_ReelItem> {
                       colors: [Color(0xFF003650), Color(0xFF001F2E)],
                     ),
                   ),
-                  child: const Center(
-                    child: LoadingAnimation(size: 30, color: Colors.white),
-                  ),
+                  child: const Center(child: LoadingAnimation(size: 30, color: Colors.white)),
                 ),
                 errorWidget: (context, url, error) => Container(
                   decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Color(0xFF003650), Color(0xFF001F2E)],
-                    ),
+                    gradient: LinearGradient(colors: [Color(0xFF003650), Color(0xFF001F2E)]),
                   ),
                   child: const Icon(Icons.error, color: Colors.white),
                 ),
@@ -800,42 +820,30 @@ class _ReelItemState extends State<_ReelItem> {
             else
               Container(
                 decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xFF003650), Color(0xFF001F2E)],
-                  ),
+                  gradient: LinearGradient(colors: [Color(0xFF003650), Color(0xFF001F2E)]),
                 ),
               ),
-            // Индикатор загрузки видео поверх
             Container(
               color: Colors.black54,
               child: const Center(
-                child: LoadingAnimation(
-                  message: 'Загрузка видео...',
-                  color: Colors.white,
-                  size: 40,
-                ),
+                child: LoadingAnimation(message: 'Загрузка видео...', color: Colors.white, size: 40),
               ),
             ),
           ],
         );
       }
     }
-
-    // Если нет видео - показываем изображения
     return _buildImageFallback();
   }
 
   Widget _buildImageFallback() {
-    if (widget.project.imageUrls != null &&
-        widget.project.imageUrls!.isNotEmpty) {
+    if (widget.project.imageUrls != null && widget.project.imageUrls!.isNotEmpty) {
       return CachedNetworkImage(
         imageUrl: widget.project.imageUrls!.first,
         fit: BoxFit.cover,
         placeholder: (context, url) => Container(
           color: Colors.grey[900],
-          child: const Center(
-            child: LoadingAnimation(size: 30, color: Colors.white),
-          ),
+          child: const Center(child: LoadingAnimation(size: 30, color: Colors.white)),
         ),
         errorWidget: (context, url, error) => Container(
           color: Colors.grey[900],
@@ -843,17 +851,12 @@ class _ReelItemState extends State<_ReelItem> {
         ),
       );
     }
-
-    // Если нет медиа - показываем градиент с текстом
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Colors.blue[900]!,
-            Colors.purple[900]!,
-          ],
+          colors: [Colors.blue[900]!, Colors.purple[900]!],
         ),
       ),
       child: Center(
@@ -864,11 +867,7 @@ class _ReelItemState extends State<_ReelItem> {
             const SizedBox(height: 16),
             Text(
               widget.project.title,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
               textAlign: TextAlign.center,
             ),
           ],
@@ -877,89 +876,128 @@ class _ReelItemState extends State<_ReelItem> {
     );
   }
 
-  Widget _buildCreatorAvatar() {
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => ProjectDetailScreen(
-              projectId: widget.project.id,
-            ),
-          ),
-        );
-      },
-      child: Container(
-        width: 50,
-        height: 50,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Colors.black54,
-          border: Border.all(color: Colors.white, width: 2),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.3),
-              blurRadius: 4,
-            ),
-          ],
-        ),
-        child: const Icon(
-          Icons.info_outline,
-          color: Colors.white,
-          size: 28,
+  Widget _buildFollowButton() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: const Text(
+        'Подписаться',
+        style: TextStyle(
+          color: Colors.black,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );
   }
 
-  Widget _buildActionButton({
-    required IconData icon,
-    required VoidCallback onTap,
-    int count = 0,
-    Color color = Colors.white,
-  }) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        GestureDetector(
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.black54,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: color, size: 28),
+  Widget _buildVolunteerProgressCard() {
+    final progress = widget.project.maxVolunteers > 0
+        ? widget.project.volunteersCount / widget.project.maxVolunteers
+        : 0.0;
+    final percent = (progress * 100).toStringAsFixed(1);
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.black.withOpacity(0.5),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white.withOpacity(0.1)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '${widget.project.volunteersCount}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Text(
+                '$percent%',
+                style: const TextStyle(
+                  color: Colors.green,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ),
-        ),
-        if (count > 0) ...[
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 6,
+              backgroundColor: Colors.white.withOpacity(0.2),
+              valueColor: const AlwaysStoppedAnimation<Color>(Colors.green),
+            ),
+          ),
           const SizedBox(height: 4),
           Text(
-            _formatCount(count),
-            style: const TextStyle(
-              color: Colors.white,
+            'из ${widget.project.maxVolunteers} волонтеров • $percent% заполнено',
+            style: TextStyle(
+              color: Colors.white.withOpacity(0.7),
               fontSize: 12,
-              fontWeight: FontWeight.bold,
-              shadows: [
-                Shadow(
-                  color: Colors.black87,
-                  blurRadius: 4,
-                ),
-              ],
             ),
           ),
         ],
-      ],
+      ),
+    );
+  }
+
+  Widget _buildCategoryTag() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.local_fire_department, size: 14, color: Colors.orange),
+          const SizedBox(width: 4),
+          Text(
+            widget.project.category!,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   String _formatCount(int count) {
-    if (count >= 1000000) {
-      return '${(count / 1000000).toStringAsFixed(1)}M';
-    } else if (count >= 1000) {
-      return '${(count / 1000).toStringAsFixed(1)}K';
-    }
+    if (count >= 1000000) return '${(count / 1000000).toStringAsFixed(1)}M';
+    if (count >= 1000) return '${(count / 1000).toStringAsFixed(1)}K';
     return count.toString();
+  }
+
+  String _formatDate(DateTime? date) {
+    if (date == null) return '';
+    final now = DateTime.now();
+    final diff = now.difference(date);
+    if (diff.inDays > 7) {
+      return '${date.day}.${date.month}.${date.year}';
+    } else if (diff.inDays > 0) {
+      return '${diff.inDays}д назад';
+    } else if (diff.inHours > 0) {
+      return '${diff.inHours}ч назад';
+    } else {
+      return '${diff.inMinutes}м назад';
+    }
   }
 
   Future<void> _toggleLike() async {
@@ -977,25 +1015,140 @@ class _ReelItemState extends State<_ReelItem> {
 
     try {
       if (_isLiked) {
-        await _projectService.likeProject(
-          widget.project.id,
-          authProvider.user!.id,
-        );
+        await _projectService.likeProject(widget.project.id, authProvider.user!.id);
       } else {
-        await _projectService.unlikeProject(
-          widget.project.id,
-          authProvider.user!.id,
-        );
+        await _projectService.unlikeProject(widget.project.id, authProvider.user!.id);
       }
     } catch (e) {
       setState(() {
         _isLiked = !_isLiked;
       });
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Ошибка: $e')),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ошибка: $e')));
       }
     }
+  }
+}
+
+// Кнопка действия в правой колонке (как в Instagram Reels)
+// Темная полупрозрачная круглая кнопка ~52dp
+class _ReelActionButton extends StatelessWidget {
+  final IconData icon;
+  final int count;
+  final bool isActive;
+  final Color? activeColor;
+  final String? label;
+  final VoidCallback onTap;
+
+  const _ReelActionButton({
+    required this.icon,
+    this.count = 0,
+    this.isActive = false,
+    this.activeColor,
+    this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.black.withOpacity(0.4),
+              border: Border.all(color: Colors.white.withOpacity(0.1), width: 1),
+            ),
+            child: Center(
+              child: Icon(
+                icon,
+                color: isActive ? (activeColor ?? Colors.red) : Colors.white,
+                size: 28,
+              ),
+            ),
+          ),
+          if (count > 0) ...[
+            const SizedBox(height: 4),
+            Text(
+              _formatCount(count),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                shadows: [Shadow(color: Colors.black87, blurRadius: 3)],
+              ),
+            ),
+          ],
+          if (label != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              label!,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                shadows: [Shadow(color: Colors.black87, blurRadius: 3)],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  String _formatCount(int count) {
+    if (count >= 1000000) return '${(count / 1000000).toStringAsFixed(1)}M';
+    if (count >= 1000) return '${(count / 1000).toStringAsFixed(1)}K';
+    return count.toString();
+  }
+}
+
+// Индикатор прогресса видео (тонкая линия как в Reels)
+class _VideoProgressIndicator extends StatefulWidget {
+  final VideoPlayerController? controller;
+
+  const _VideoProgressIndicator({required this.controller});
+
+  @override
+  State<_VideoProgressIndicator> createState() => _VideoProgressIndicatorState();
+}
+
+class _VideoProgressIndicatorState extends State<_VideoProgressIndicator> {
+  @override
+  Widget build(BuildContext context) {
+    if (widget.controller == null || !widget.controller!.value.isInitialized) {
+      return const SizedBox(height: 2);
+    }
+    return AnimatedBuilder(
+      animation: widget.controller!,
+      builder: (context, child) {
+        final progress = widget.controller!.value.position.inMilliseconds /
+            (widget.controller!.value.duration.inMilliseconds > 0
+                ? widget.controller!.value.duration.inMilliseconds
+                : 1);
+        return Container(
+          height: 2,
+          color: Colors.white.withOpacity(0.3),
+          child: FractionallySizedBox(
+            alignment: Alignment.centerLeft,
+            widthFactor: progress.clamp(0.0, 1.0),
+            child: Container(
+              height: 2,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF33F0FA), Color(0xFF003650)],
+                ),
+                borderRadius: BorderRadius.circular(1),
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 }

@@ -22,16 +22,16 @@ Future<void> _firebaseBackgroundHandler(RemoteMessage message) async {
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await SystemChrome.setEnabledSystemUIMode(
-    SystemUiMode.edgeToEdge,
-  );
+  // Opaque black system bars (no edge-to-edge, no transparency)
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: [SystemUiOverlay.top, SystemUiOverlay.bottom]);
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      systemNavigationBarColor: Colors.transparent,
+      statusBarColor: Colors.black,
+      systemNavigationBarColor: Colors.black,
       systemNavigationBarDividerColor: Colors.transparent,
       statusBarIconBrightness: Brightness.light,
       systemNavigationBarIconBrightness: Brightness.light,
+      systemNavigationBarContrastEnforced: false,
     ),
   );
   
@@ -43,6 +43,9 @@ void main() async {
 
   runApp(const MyApp());
 }
+
+// Fixed dark background color for the entire app (no white flashes)
+const Color _appBackgroundColor = Color(0xFF001B2B);
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -63,8 +66,20 @@ class MyApp extends StatelessWidget {
           return MaterialApp(
             title: 'JamikiFund',
             debugShowCheckedModeBanner: false,
-            theme: AppTheme.lightTheme,
-            darkTheme: AppTheme.darkTheme,
+            theme: AppTheme.lightTheme.copyWith(
+              scaffoldBackgroundColor: _appBackgroundColor,
+              colorScheme: AppTheme.lightTheme.colorScheme.copyWith(
+                surface: _appBackgroundColor,
+                background: _appBackgroundColor,
+              ),
+            ),
+            darkTheme: AppTheme.darkTheme.copyWith(
+              scaffoldBackgroundColor: _appBackgroundColor,
+              colorScheme: AppTheme.darkTheme.colorScheme.copyWith(
+                surface: _appBackgroundColor,
+                background: _appBackgroundColor,
+              ),
+            ),
             themeMode: themeProvider.themeMode,
             localizationsDelegates: const [
               GlobalMaterialLocalizations.delegate,
