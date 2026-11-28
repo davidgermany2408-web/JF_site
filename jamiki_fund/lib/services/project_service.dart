@@ -239,7 +239,7 @@ class ProjectService {
   Future<void> deleteProject(String projectId, String token) async {
     try {
       await _dio.delete(
-        '/api/v1/projects/$projectId',
+        '/api/v1/admin/projects/$projectId',
         options: Options(headers: {'Authorization': 'Bearer $token'}),
       );
     } catch (e) {

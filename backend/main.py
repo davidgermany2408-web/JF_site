@@ -1831,8 +1831,22 @@ async def admin_panel(
 
 
 @app.delete("/api/v1/admin/projects/{project_id}")
-async def delete_project_admin(project_id: str, db: Session = Depends(get_db)):
-    """Удалить проект через админ-панель"""
+async def delete_project_admin(
+    project_id: str,
+    token: str = Header(None),
+    db: Session = Depends(get_db),
+):
+    """Удалить проект через админ-панель (только для админов)"""
+    # Верификация токена
+    user_id = verify_jwt_token(token) if token else None
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+    # Проверка прав администратора
+    user = DatabaseService.get_user_by_id(db, user_id)
+    if not user or not user.is_admin:
+        raise HTTPException(status_code=403, detail="Only admins can delete projects")
+
     DatabaseService.delete_project(db, project_id)
 
     # Инвалидация кэша
