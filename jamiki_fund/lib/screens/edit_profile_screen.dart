@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/user_provider.dart';
-import 'profile_screen.dart';
 import 'login_screen.dart';
 
 class EditProfileScreen extends StatefulWidget {

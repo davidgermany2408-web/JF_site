@@ -32,7 +32,6 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _screens.addAll([
       FeedScreen(key: _feedScreenKey),
       const SearchScreen(),
@@ -54,7 +53,6 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
   @override
   void dispose() {
     _indicatorController.dispose();
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
 
@@ -131,7 +129,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
             body: Padding(
               // Bottom padding so content doesn't hide under floating nav bar
               padding: EdgeInsets.only(
-                bottom: 72.0 + 12.0 + MediaQuery.of(context).padding.bottom,
+                bottom: 60.0 + 12.0 + MediaQuery.of(context).padding.bottom,
               ),
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 260),
@@ -214,7 +212,7 @@ class _LiquidGlassNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final barHeight = 72.0;
+    final barHeight = 60.0; // Уменьшено с 72 до 60
     final horizontalMargin = 16.0;
     final bottomMargin = 12.0;
 
@@ -341,7 +339,7 @@ class _AnimatedIndicator extends StatelessWidget {
     final availableWidth = screenWidth - 2 * horizontalMargin;
     final tabWidth = availableWidth / tabs.length;
     final indicatorWidth = tabWidth * 0.85;
-    final indicatorHeight = barHeight - 20; // Internal padding 10px top+bottom (5-6px each side)
+    final indicatorHeight = barHeight - 10; // Internal padding 5px top + 5px bottom = 10px total
 
     // Calculate positions for previous and current tabs
     final startDx = (previousIndex + 0.5) * tabWidth - indicatorWidth / 2;
@@ -352,7 +350,7 @@ class _AnimatedIndicator extends StatelessWidget {
 
     return Positioned(
       left: dx,
-      top: 10, // Internal padding ~6px from top edge
+      top: 5, // Internal padding 5px from top edge
       child: Container(
         width: indicatorWidth,
         height: indicatorHeight,
@@ -466,7 +464,7 @@ class _GlassTabButtonState extends State<_GlassTabButton> with SingleTickerProvi
           return Transform.scale(
             scale: _scaleAnimation.value,
             child: SizedBox(
-              height: 72,
+              height: 60,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [

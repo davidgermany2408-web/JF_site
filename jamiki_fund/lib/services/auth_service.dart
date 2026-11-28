@@ -1,6 +1,5 @@
 import 'package:dio/dio.dart';
 import '../config/env.dart';
-import '../models/user.dart';
 import '../utils/api_error_helper.dart';
 
 class AuthService {

@@ -92,9 +92,8 @@ class FeedScreenState extends State<FeedScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: Consumer<ProjectProvider>(
-          builder: (context, provider, child) {
+      body: Consumer<ProjectProvider>(
+        builder: (context, provider, child) {
           if (provider.isLoading && provider.projects.isEmpty) {
             return const Center(
               child: LoadingAnimation(
@@ -131,9 +130,7 @@ class FeedScreenState extends State<FeedScreen> {
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 child: SizedBox(
-                  height: MediaQuery.of(context).size.height -
-                      MediaQuery.of(context).padding.top -
-                      MediaQuery.of(context).padding.bottom,
+                  height: MediaQuery.of(context).size.height,
                   child: const Center(
                     child: Text(
                       'Нет проектов',
@@ -161,9 +158,7 @@ class FeedScreenState extends State<FeedScreen> {
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 child: SizedBox(
-                  height: MediaQuery.of(context).size.height -
-                      MediaQuery.of(context).padding.top -
-                      MediaQuery.of(context).padding.bottom,
+                  height: MediaQuery.of(context).size.height,
                   child: const Center(
                     child: Text(
                       'Нет опубликованных проектов',
@@ -216,40 +211,46 @@ class FeedScreenState extends State<FeedScreen> {
                     );
                   },
                 ),
-              // Верхняя панель с логотипом и градиентом
+              // Верхняя панель с логотипом и градиентом — логотип смещен на MediaQuery.padding.top
               Positioned(
                 top: 0,
                 left: 0,
                 right: 0,
-                child: SafeArea(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.black.withOpacity(0.7),
-                          Colors.transparent,
-                        ],
-                      ),
+                child: Container(
+                  height: 160, // Высота градиента 160px
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withOpacity(0.4), // 40% непрозрачности вверху
+                        Colors.black.withOpacity(0.2),
+                        Colors.transparent,
+                      ],
+                      stops: const [0.0, 0.5, 1.0],
                     ),
-                    child: ShaderMask(
-                      shaderCallback: (bounds) => const LinearGradient(
-                        colors: [Color(0xFF33F0FA), Color(0xFF003650)],
-                      ).createShader(bounds),
-                      child: const Text(
-                        'JamikiFund',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          shadows: [
-                            Shadow(
-                              color: Colors.black54,
-                              blurRadius: 8,
-                            ),
-                          ],
+                  ),
+                  child: SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: ShaderMask(
+                        shaderCallback: (bounds) => const LinearGradient(
+                          colors: [Color(0xFF33F0FA), Color(0xFF003650)],
+                        ).createShader(bounds),
+                        child: const Text(
+                          'JamikiFund',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            shadows: [
+                              Shadow(
+                                color: Colors.black54,
+                                blurRadius: 8,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -260,7 +261,6 @@ class FeedScreenState extends State<FeedScreen> {
           ),
         );
         },
-        ),
       ),
     );
   }
@@ -472,8 +472,8 @@ class _ReelItemState extends State<_ReelItem> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).padding.bottom;
-    // Высота плавающего меню (капсула 72 + отступ 12) + системный bottom inset
-    final navBarOverlayHeight = 72.0 + 12.0 + bottomInset;
+    // Высота плавающего меню (капсула 60 + отступ 12) + системный bottom inset
+    final navBarOverlayHeight = 60.0 + 12.0 + bottomInset;
 
     return GestureDetector(
       onDoubleTap: _toggleLike,
@@ -508,31 +508,38 @@ class _ReelItemState extends State<_ReelItem> {
                 ),
               ),
 
-            // Градиент снизу для читаемости текста
+            // Градиент снизу для читаемости текста — 40% высоты экрана, 70% непрозрачности внизу
             Positioned(
               bottom: 0,
               left: 0,
               right: 0,
-              child: Container(
-                height: 300,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [
-                      Colors.black.withOpacity(0.8),
-                      Colors.black.withOpacity(0.4),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final screenHeight = MediaQuery.of(context).size.height;
+                  final gradientHeight = screenHeight * 0.4; // 40% высоты экрана
+                  return Container(
+                    height: gradientHeight,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.bottomCenter,
+                        end: Alignment.topCenter,
+                        colors: [
+                          Colors.black.withOpacity(0.7), // 70% внизу
+                          Colors.black.withOpacity(0.35),
+                          Colors.transparent,
+                        ],
+                        stops: const [0.0, 0.6, 1.0],
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
 
             // Информация о проекте справа
             Positioned(
               right: 12,
-              bottom: 100 + navBarOverlayHeight, // отступ под плавающим меню
+              bottom: 116 + navBarOverlayHeight, // отступ под плавающим меню (поднято выше)
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -597,7 +604,7 @@ class _ReelItemState extends State<_ReelItem> {
             // Информация о проекте снизу
             Positioned(
               left: 12,
-              bottom: 12 + navBarOverlayHeight, // отступ под плавающим меню
+              bottom: 28 + navBarOverlayHeight, // отступ под плавающим меню (поднято выше)
               right: 80,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
