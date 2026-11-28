@@ -431,6 +431,7 @@ class _EditProjectAdminDialogState extends State<EditProjectAdminDialog> {
     'childcare': 'Работа с детьми',
     'disaster_relief': 'Помощь при ЧС',
     'community': 'Общественная работа',
+    'social': 'Социальное волонтерство',
   };
 
   @override
