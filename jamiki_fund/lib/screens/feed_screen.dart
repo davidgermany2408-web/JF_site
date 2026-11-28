@@ -5,15 +5,10 @@ import 'package:video_player/video_player.dart';
 import 'dart:io';
 import '../providers/project_provider.dart';
 import '../providers/auth_provider.dart';
-import '../providers/comment_provider.dart';
-import '../providers/favorite_provider.dart';
 import '../models/project.dart';
 import 'project_detail_screen.dart';
-import 'profile_screen.dart';
-import 'create_project_screen.dart';
 import 'volunteer_join_screen.dart';
 import 'comments_screen.dart';
-import '../config/env.dart';
 import '../services/project_service.dart';
 import '../services/video_cache_service.dart';
 import '../widgets/loading_animation.dart';
@@ -136,7 +131,9 @@ class FeedScreenState extends State<FeedScreen> {
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 child: SizedBox(
-                  height: MediaQuery.of(context).size.height - 100,
+                  height: MediaQuery.of(context).size.height -
+                      MediaQuery.of(context).padding.top -
+                      MediaQuery.of(context).padding.bottom,
                   child: const Center(
                     child: Text(
                       'Нет проектов',
@@ -164,7 +161,9 @@ class FeedScreenState extends State<FeedScreen> {
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 child: SizedBox(
-                  height: MediaQuery.of(context).size.height - 100,
+                  height: MediaQuery.of(context).size.height -
+                      MediaQuery.of(context).padding.top -
+                      MediaQuery.of(context).padding.bottom,
                   child: const Center(
                     child: Text(
                       'Нет опубликованных проектов',
@@ -472,7 +471,9 @@ class _ReelItemState extends State<_ReelItem> {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
+    final bottomInset = MediaQuery.of(context).padding.bottom;
+    // Высота плавающего меню (капсула 72 + отступ 12) + системный bottom inset
+    final navBarOverlayHeight = 72.0 + 12.0 + bottomInset;
 
     return GestureDetector(
       onDoubleTap: _toggleLike,
@@ -482,13 +483,10 @@ class _ReelItemState extends State<_ReelItem> {
           _togglePlayPause();
         }
       },
-      child: Container(
-        width: size.width,
-        height: size.height,
-        color: Theme.of(context).scaffoldBackgroundColor,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
+      // Убираем фиксированный Container — Stack с fit: StackFit.expand сам заполнит viewport PageView
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
             // Основное медиа (видео или изображение)
             _buildMedia(),
 
@@ -534,7 +532,7 @@ class _ReelItemState extends State<_ReelItem> {
             // Информация о проекте справа
             Positioned(
               right: 12,
-              bottom: 100,
+              bottom: 100 + navBarOverlayHeight, // отступ под плавающим меню
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -599,7 +597,7 @@ class _ReelItemState extends State<_ReelItem> {
             // Информация о проекте снизу
             Positioned(
               left: 12,
-              bottom: 12,
+              bottom: 12 + navBarOverlayHeight, // отступ под плавающим меню
               right: 80,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -724,7 +722,6 @@ class _ReelItemState extends State<_ReelItem> {
             ),
           ],
         ),
-      ),
     );
   }
 
