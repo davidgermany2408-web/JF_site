@@ -10,6 +10,7 @@ import 'login_screen.dart';
 import 'edit_profile_screen.dart';
 import 'my_projects_screen.dart';
 import 'favorites_screen.dart';
+import 'main_screen.dart'; // для kBottomNavHeight
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -272,7 +273,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           }
 
           return SingleChildScrollView(
-            padding: EdgeInsets.zero,
+            padding: EdgeInsets.only(
+              bottom: kBottomNavHeight + kBottomNavBottomMargin + MediaQuery.of(context).padding.bottom + 24,
+            ),
             child: Column(
               children: [
                 Container(

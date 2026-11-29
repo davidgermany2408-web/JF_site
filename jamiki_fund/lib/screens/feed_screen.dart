@@ -11,6 +11,7 @@ import 'comments_screen.dart';
 import '../services/project_service.dart';
 import '../services/video_cache_service.dart';
 import '../widgets/loading_animation.dart';
+import 'main_screen.dart'; // для kBottomNavHeight, kBottomNavBottomMargin
 
 class FeedScreen extends StatefulWidget {
   const FeedScreen({super.key});
@@ -395,11 +396,12 @@ class _ReelItemState extends State<_ReelItem> {
 
   @override
   Widget build(BuildContext context) {
-    final screenHeight = MediaQuery.of(context).size.height;
     final bottomInset = MediaQuery.of(context).padding.bottom;
     // Capsule nav bar: height 75 + bottom margin 12 + system nav bar inset
     final capsuleBottom = 12.0 + bottomInset;
-    final capsuleTop = screenHeight - 75.0 - capsuleBottom;
+    // Высота колонки действий: 4 кнопки * 48 + 3 промежутка * 12 = 192 + 36 = 228dp
+    // Отступ от низа экрана: capsuleBottom + kBottomNavHeight + kBottomNavBottomMargin + 24
+    final actionColumnBottom = capsuleBottom + kBottomNavHeight + kBottomNavBottomMargin + 24.0;
 
     return GestureDetector(
       onDoubleTap: _toggleLike,
@@ -432,7 +434,7 @@ class _ReelItemState extends State<_ReelItem> {
               ),
             ),
 
-          // ГРАДИЕНТ СВЕРХУ — ~150px для автора/никнейма (под статус-баром)
+          // ГРАДИЕНТ СВЕРХУ — для читаемости автора (под статус-баром)
           Positioned(
             top: 0,
             left: 0,
@@ -454,7 +456,7 @@ class _ReelItemState extends State<_ReelItem> {
             ),
           ),
 
-          // ЛОГО JAMIKIFUND СЛЕВА СВЕРХУ (внутри градиента, с учётом статус-бара)
+          // АВТОР СВЕРХУ СЛЕВА — с отступом под строку состояния (SafeArea top)
           Positioned(
             top: 0,
             left: 0,
@@ -465,138 +467,83 @@ class _ReelItemState extends State<_ReelItem> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Row(
                   children: [
-                    // Логотип JamikiFund
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF33F0FA), Color(0xFF003650)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(10),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF33F0FA).withOpacity(0.5),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
+                    // Аватар автора
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: Colors.grey[800],
+                      backgroundImage: widget.project.creatorAvatar != null
+                          ? CachedNetworkImageProvider(widget.project.creatorAvatar!)
+                          : null,
+                      child: widget.project.creatorAvatar == null
+                          ? const Icon(Icons.person, size: 20, color: Colors.white70)
+                          : null,
+                    ),
+                    const SizedBox(width: 10),
+                    // Никнейм + верификация
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  '@${widget.project.creatorName ?? 'user'}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    shadows: [
+                                      Shadow(color: Colors.black, blurRadius: 6),
+                                    ],
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              // Звездочка верификации (как в инсте)
+                              Container(
+                                padding: const EdgeInsets.all(2),
+                                decoration: BoxDecoration(
+                                  color: Colors.blue,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.verified,
+                                  size: 12,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'JamikiFund • ${_formatDate(widget.project.createdAt)}',
+                            style: TextStyle(
+                              color: Colors.white.withOpacity(0.7),
+                              fontSize: 12,
+                              shadows: [
+                                Shadow(color: Colors.black, blurRadius: 4),
+                              ],
+                            ),
                           ),
                         ],
                       ),
-                      child: const Center(
-                        child: Icon(
-                          Icons.volunteer_activism,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
                     ),
-                    const SizedBox(width: 10),
-                    const Text(
-                      'JamikiFund',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        shadows: [
-                          Shadow(color: Colors.black87, blurRadius: 4),
-                        ],
-                      ),
-                    ),
-                    const Spacer(),
+                    // Кнопка "Подписаться" / "Following"
+                    _buildFollowButton(),
                   ],
                 ),
               ),
             ),
           ),
 
-          // АВТОР СВЕРХУ СЛЕВА (под логотипом) — username + верификация
-          Positioned(
-            top: 85,
-            left: 0,
-            right: 0,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-              child: Row(
-                children: [
-                  // Аватар автора
-                  CircleAvatar(
-                    radius: 18,
-                    backgroundColor: Colors.grey[800],
-                    backgroundImage: widget.project.creatorAvatar != null
-                        ? CachedNetworkImageProvider(widget.project.creatorAvatar!)
-                        : null,
-                    child: widget.project.creatorAvatar == null
-                        ? const Icon(Icons.person, size: 20, color: Colors.white70)
-                        : null,
-                  ),
-                  const SizedBox(width: 10),
-                  // Никнейм + верификация
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                '@${widget.project.creatorName ?? 'user'}',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  shadows: [
-                                    Shadow(color: Colors.black87, blurRadius: 4),
-                                  ],
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            // Звездочка верификации (как в инсте)
-                            Container(
-                              padding: const EdgeInsets.all(2),
-                              decoration: BoxDecoration(
-                                color: Colors.blue,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.verified,
-                                size: 12,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'JamikiFund • ${_formatDate(widget.project.createdAt)}',
-                          style: TextStyle(
-                            color: Colors.white.withOpacity(0.7),
-                            fontSize: 12,
-                            shadows: [
-                              Shadow(color: Colors.black87, blurRadius: 2),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  // Кнопка "Подписаться" / "Following"
-                  _buildFollowButton(),
-                ],
-              ),
-            ),
-          ),
-
-          // ПРАВАЯ КОЛОНКА ДЕЙСТВИЙ (Like, Comment, Support, Share, More)
-          // Темные полупрозрачные круглые кнопки ~52dp каждая
-          // Позиционируем относительно верха капсулы (capsuleTop), чтобы не прыгать
+          // ПРАВАЯ КОЛОНКА ДЕЙСТВИЙ (Like, Comment, Support, Share)
+          // Кнопки 48dp, промежутки 12dp. Привязка снизу от нижнего меню.
           Positioned(
             right: 12,
-            top: capsuleTop - 320, // 5 кнопок * 52 + 4 gaps * 20 + 16 + 24(avatar) ≈ 320dp выше капсулы
+            bottom: actionColumnBottom,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -607,7 +554,7 @@ class _ReelItemState extends State<_ReelItem> {
                   activeColor: Colors.red,
                   onTap: _toggleLike,
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 12),
                 _ReelActionButton(
                   icon: Icons.mode_comment_outlined,
                   count: widget.project.commentsCount,
@@ -622,11 +569,11 @@ class _ReelItemState extends State<_ReelItem> {
                     );
                   },
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 12),
                 _ReelActionButton(
                   icon: Icons.volunteer_activism_outlined,
                   count: widget.project.volunteersCount,
-                  label: 'Поддержать',
+                  label: 'Поддержка',
                   onTap: () {
                     Navigator.push(
                       context,
@@ -638,56 +585,14 @@ class _ReelItemState extends State<_ReelItem> {
                     );
                   },
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 12),
                 _ReelActionButton(
                   icon: Icons.share_outlined,
                   onTap: () {
                     // TODO: Share
                   },
                 ),
-                const SizedBox(height: 20),
-                _ReelActionButton(
-                  icon: Icons.more_horiz,
-                  onTap: () {
-                    // TODO: More options
-                  },
-                ),
-                const SizedBox(height: 16),
-                // Аватар автора внизу правой колонки (как в Reels)
-                CircleAvatar(
-                  radius: 24,
-                  backgroundColor: Colors.grey[800],
-                  backgroundImage: widget.project.creatorAvatar != null
-                      ? CachedNetworkImageProvider(widget.project.creatorAvatar!)
-                      : null,
-                  child: widget.project.creatorAvatar == null
-                      ? const Icon(Icons.person, size: 26, color: Colors.white70)
-                      : null,
-                ),
               ],
-            ),
-          ),
-
-          // НИЖНИЙ ГРАДИЕНТ (40% высоты экрана) для читаемости текста
-          // Начинается от capsuleTop и идёт вверх на 40% экрана
-          Positioned(
-            bottom: capsuleBottom + 75.0, // capsuleBottom + capsuleHeight = top of capsule
-            left: 0,
-            right: 0,
-            height: screenHeight * 0.4,
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.bottomCenter,
-                  end: Alignment.topCenter,
-                  colors: [
-                    Colors.black.withOpacity(0.85),
-                    Colors.black.withOpacity(0.5),
-                    Colors.transparent,
-                  ],
-                  stops: const [0.0, 0.5, 1.0],
-                ),
-              ),
             ),
           ),
 
@@ -697,7 +602,7 @@ class _ReelItemState extends State<_ReelItem> {
           Positioned(
             left: 16,
             right: 80, // отступ под правую колонку
-            bottom: capsuleBottom + 75.0 + 16, // capsule top + small gap
+            bottom: capsuleBottom + kBottomNavHeight + 16, // capsule top + small gap
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -717,7 +622,7 @@ class _ReelItemState extends State<_ReelItem> {
                                 color: Colors.white,
                                 fontSize: 15,
                                 height: 1.3,
-                                shadows: [Shadow(color: Colors.black87, blurRadius: 4)],
+                                shadows: [Shadow(color: Colors.black, blurRadius: 6)],
                               ),
                               children: [
                                 TextSpan(
@@ -741,7 +646,7 @@ class _ReelItemState extends State<_ReelItem> {
                               color: Colors.white.withOpacity(0.9),
                               fontSize: 14,
                               height: 1.4,
-                              shadows: [Shadow(color: Colors.black87, blurRadius: 3)],
+                              shadows: [Shadow(color: Colors.black, blurRadius: 6)],
                             ),
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
@@ -765,7 +670,7 @@ class _ReelItemState extends State<_ReelItem> {
           // ИНДИКАТОР ПРОГРЕССА ВИДЕО (тонкая линия снизу экрана, над капсулой)
           if (widget.project.videoUrl != null && widget.project.videoUrl!.isNotEmpty)
             Positioned(
-              bottom: capsuleBottom + 75.0, // top of capsule
+              bottom: capsuleBottom + kBottomNavHeight, // top of capsule
               left: 0,
               right: 0,
               child: _VideoProgressIndicator(
@@ -1031,7 +936,7 @@ class _ReelItemState extends State<_ReelItem> {
 }
 
 // Кнопка действия в правой колонке (как в Instagram Reels)
-// Темная полупрозрачная круглая кнопка ~52dp
+// Темная полупрозрачная круглая кнопка 48dp
 class _ReelActionButton extends StatelessWidget {
   final IconData icon;
   final int count;
@@ -1057,8 +962,8 @@ class _ReelActionButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 52,
-            height: 52,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: Colors.black.withOpacity(0.4),
@@ -1068,7 +973,8 @@ class _ReelActionButton extends StatelessWidget {
               child: Icon(
                 icon,
                 color: isActive ? (activeColor ?? Colors.red) : Colors.white,
-                size: 28,
+                size: 26,
+                shadows: const [Shadow(color: Colors.black54, blurRadius: 6)],
               ),
             ),
           ),
@@ -1078,21 +984,21 @@ class _ReelActionButton extends StatelessWidget {
               _formatCount(count),
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 12,
+                fontSize: 11,
                 fontWeight: FontWeight.w600,
-                shadows: [Shadow(color: Colors.black87, blurRadius: 3)],
+                shadows: [Shadow(color: Colors.black54, blurRadius: 6)],
               ),
             ),
           ],
           if (label != null) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
             Text(
               label!,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 12,
+                fontSize: 10,
                 fontWeight: FontWeight.w500,
-                shadows: [Shadow(color: Colors.black87, blurRadius: 3)],
+                shadows: [Shadow(color: Colors.black54, blurRadius: 6)],
               ),
             ),
           ],

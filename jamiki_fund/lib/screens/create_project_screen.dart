@@ -6,6 +6,7 @@ import '../providers/auth_provider.dart';
 import '../providers/project_provider.dart';
 import '../services/project_service.dart';
 import '../theme/app_theme.dart';
+import 'main_screen.dart'; // для kBottomNavHeight
 
 class CreateProjectScreen extends StatefulWidget {
   const CreateProjectScreen({super.key});
@@ -263,7 +264,12 @@ class _CreateProjectScreenState extends State<CreateProjectScreen> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.only(
+            left: 24,
+            right: 24,
+            top: 24,
+            bottom: kBottomNavHeight + kBottomNavBottomMargin + MediaQuery.of(context).padding.bottom + 24 + MediaQuery.of(context).viewInsets.bottom,
+          ),
           child: Form(
           key: _formKey,
           child: Column(

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'dart:ui';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
@@ -10,6 +9,10 @@ import 'search_screen.dart';
 import 'create_project_screen.dart';
 import 'profile_screen.dart';
 import 'login_screen.dart';
+
+// Константа высоты нижнего меню (капсулы)
+const double kBottomNavHeight = 76.0;
+const double kBottomNavBottomMargin = 12.0;
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -59,26 +62,28 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
           return const LoginScreen();
         }
 
-        final isDark = Theme.of(context).brightness == Brightness.dark;
         final cyan = AppTheme.primaryCyan;
-        final darkBlue = AppTheme.primaryDarkBlue;
 
-        // Tab data - icon only, no labels
+        // Tab data - icon + label
         final tabs = [
           _TabData(
             icon: Icons.home_rounded,
+            label: 'Главная',
             index: 0,
           ),
           _TabData(
             icon: Icons.search_rounded,
+            label: 'Поиск',
             index: 1,
           ),
           _TabData(
             icon: Icons.add_box_rounded,
+            label: 'Создать',
             index: 2,
           ),
           _TabData(
             icon: Icons.person_rounded,
+            label: 'Профиль',
             index: 3,
           ),
         ];
@@ -130,9 +135,7 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
                     tabs: tabs,
                     currentIndex: _currentIndex,
                     onTap: _onTabSelected,
-                    isDark: isDark,
                     cyan: cyan,
-                    darkBlue: darkBlue,
                   ),
                 ),
               ],
@@ -146,10 +149,12 @@ class _MainScreenState extends State<MainScreen> with TickerProviderStateMixin {
 
 class _TabData {
   final IconData icon;
+  final String label;
   final int index;
 
   const _TabData({
     required this.icon,
+    required this.label,
     required this.index,
   });
 }
@@ -158,125 +163,112 @@ class _CapsuleNavBar extends StatelessWidget {
   final List<_TabData> tabs;
   final int currentIndex;
   final ValueChanged<int> onTap;
-  final bool isDark;
   final Color cyan;
-  final Color darkBlue;
 
   const _CapsuleNavBar({
     required this.tabs,
     required this.currentIndex,
     required this.onTap,
-    required this.isDark,
     required this.cyan,
-    required this.darkBlue,
   });
 
   @override
   Widget build(BuildContext context) {
-    const barHeight = 75.0; // ~75dp
+    const barHeight = 76.0;
+    const borderRadius = 32.0;
 
-    return Container(
-      height: barHeight,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(barHeight / 2),
-        // Dark blue background
-        color: const Color(0xFF0A1628), // dark navy blue
-        border: Border.all(
-          color: Colors.white.withOpacity(0.15), // light border
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.4),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-            spreadRadius: -4,
-          ),
-        ],
-      ),
-      child: Row(
-        children: tabs.asMap().entries.map((entry) {
-          final index = entry.key;
-          final tab = entry.value;
-          final isActive = index == currentIndex;
-
-          return Expanded(
-            child: _CapsuleTabButton(
-              tab: tab,
-              isActive: isActive,
-              isDark: isDark,
-              cyan: cyan,
-              darkBlue: darkBlue,
-              onTap: () => onTap(index),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(borderRadius),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          height: barHeight,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(borderRadius),
+            color: const Color(0xFF1C1C1E).withOpacity(0.75),
+            border: Border.all(
+              color: Colors.white.withOpacity(0.12),
+              width: 1.0,
             ),
-          );
-        }).toList(),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.3),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
+                spreadRadius: -4,
+              ),
+            ],
+          ),
+          child: Row(
+            children: tabs.asMap().entries.map((entry) {
+              final index = entry.key;
+              final tab = entry.value;
+              final isActive = index == currentIndex;
+
+              return Expanded(
+                child: _TelegramTabButton(
+                  tab: tab,
+                  isActive: isActive,
+                  cyan: cyan,
+                  onTap: () => onTap(index),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
       ),
     );
   }
 }
 
-class _CapsuleTabButton extends StatefulWidget {
+class _TelegramTabButton extends StatefulWidget {
   final _TabData tab;
   final bool isActive;
-  final bool isDark;
   final Color cyan;
-  final Color darkBlue;
   final VoidCallback onTap;
 
-  const _CapsuleTabButton({
+  const _TelegramTabButton({
     required this.tab,
     required this.isActive,
-    required this.isDark,
     required this.cyan,
-    required this.darkBlue,
     required this.onTap,
   });
 
   @override
-  State<_CapsuleTabButton> createState() => _CapsuleTabButtonState();
+  State<_TelegramTabButton> createState() => _TelegramTabButtonState();
 }
 
-class _CapsuleTabButtonState extends State<_CapsuleTabButton> with SingleTickerProviderStateMixin {
-  late final AnimationController _pressController;
+class _TelegramTabButtonState extends State<_TelegramTabButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
   late final Animation<double> _scaleAnimation;
 
   @override
   void initState() {
     super.initState();
-    _pressController = AnimationController(
+    _controller = AnimationController(
       duration: const Duration(milliseconds: 100),
       vsync: this,
     );
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.92).animate(
-      CurvedAnimation(parent: _pressController, curve: Curves.easeOutCubic),
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.94).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
     );
   }
 
   @override
   void dispose() {
-    _pressController.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
-  void _onTapDown(TapDownDetails details) {
-    _pressController.forward();
-  }
-
-  void _onTapUp(TapUpDetails details) {
-    _pressController.reverse();
-  }
-
-  void _onTapCancel() {
-    _pressController.reverse();
-  }
+  void _onTapDown(TapDownDetails details) => _controller.forward();
+  void _onTapUp(TapUpDetails details) => _controller.reverse();
+  void _onTapCancel() => _controller.reverse();
 
   @override
   Widget build(BuildContext context) {
-    final isActive = widget.isActive;
-    final cyan = widget.cyan;
-    final darkBlue = widget.darkBlue;
-
     return GestureDetector(
       onTapDown: _onTapDown,
       onTapUp: _onTapUp,
@@ -288,101 +280,44 @@ class _CapsuleTabButtonState extends State<_CapsuleTabButton> with SingleTickerP
         builder: (context, child) {
           return Transform.scale(
             scale: _scaleAnimation.value,
-            child: Container(
-              height: 75,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
               alignment: Alignment.center,
-              child: isActive
-                  ? _ActiveIcon(icon: widget.tab.icon, cyan: cyan)
-                  : _InactiveIcon(icon: widget.tab.icon, darkBlue: darkBlue),
+              height: 76,
+              decoration: widget.isActive
+                  ? BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      color: Colors.white.withOpacity(0.12),
+                    )
+                  : null,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    widget.tab.icon,
+                    color: widget.isActive
+                        ? widget.cyan
+                        : Colors.white.withOpacity(0.85),
+                    size: 26,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.tab.label,
+                    style: TextStyle(
+                      color: widget.isActive
+                          ? widget.cyan
+                          : Colors.white.withOpacity(0.85),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
             ),
           );
         },
-      ),
-    );
-  }
-}
-
-class _ActiveIcon extends StatelessWidget {
-  final IconData icon;
-  final Color cyan;
-
-  const _ActiveIcon({
-    required this.icon,
-    required this.cyan,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 56,
-      height: 56,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        // Cyan gradient
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            cyan,
-            Color.lerp(cyan, const Color(0xFF003650), 0.7)!,
-          ],
-        ),
-        boxShadow: [
-          // Cyan glow
-          BoxShadow(
-            color: cyan.withOpacity(0.5),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-            spreadRadius: -2,
-          ),
-          BoxShadow(
-            color: cyan.withOpacity(0.3),
-            blurRadius: 28,
-            offset: const Offset(0, 8),
-            spreadRadius: -4,
-          ),
-        ],
-      ),
-      child: Center(
-        child: Icon(
-          icon,
-          color: Colors.white,
-          size: 28,
-        ),
-      ),
-    );
-  }
-}
-
-class _InactiveIcon extends StatelessWidget {
-  final IconData icon;
-  final Color darkBlue;
-
-  const _InactiveIcon({
-    required this.icon,
-    required this.darkBlue,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 52,
-      height: 52,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        // Dark background
-        color: Colors.black.withOpacity(0.4),
-        border: Border.all(
-          color: Colors.white.withOpacity(0.15), // light outline
-          width: 1.5,
-        ),
-      ),
-      child: Center(
-        child: Icon(
-          icon,
-          color: Colors.white.withOpacity(0.6), // grey-white icon
-          size: 26,
-        ),
       ),
     );
   }

@@ -5,6 +5,7 @@ import '../providers/project_provider.dart';
 import '../models/project.dart';
 import '../widgets/loading_animation.dart';
 import 'project_detail_screen.dart';
+import 'main_screen.dart'; // для kBottomNavHeight
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -534,7 +535,12 @@ class _SearchScreenState extends State<SearchScreen> {
                 child: RefreshIndicator(
                   onRefresh: () => provider.loadProjects(),
                   child: GridView.builder(
-                    padding: const EdgeInsets.all(8),
+                    padding: EdgeInsets.only(
+                      left: 8,
+                      right: 8,
+                      top: 8,
+                      bottom: 8 + kBottomNavHeight + kBottomNavBottomMargin + MediaQuery.of(context).padding.bottom,
+                    ),
                     gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
                       crossAxisSpacing: 8,
