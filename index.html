@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JamikiFund — Народная платформа краудфандинга и поддержки проектов</title>
+    <meta name="description" content="JamikiFund — передовая краудфандинговая платформа с мобильным приложением на Flutter и высокопроизводительным FastAPI бэкендом. Создавайте проекты, поддерживайте авторов и меняйте мир к лучшему.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        },
+                        brand: {
+                            DEFAULT: '#10b981',
+                            dark: '#059669',
+                            light: '#34d399',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .hero-gradient {
+            background: linear-gradient(135deg, rgba(79, 70, 229, 0.05) 0%, rgba(16, 185, 129, 0.05) 100%);
+        }
+        .dark .hero-gradient {
+            background: linear-gradient(135deg, rgba(79, 70, 229, 0.1) 0%, rgba(16, 185, 129, 0.1) 100%);
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+        }
+        .dark .glass-card {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(51, 65, 85, 0.8);
+        }
+    </style>
+</head>
+<body class="font-sans bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 antialiased transition-colors duration-300">
+
+    <!-- Header / Navbar -->
+    <header class="sticky top-0 z-50 glass-card border-b border-slate-200 dark:border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-emerald-500 flex items-center justify-center text-white font-bold text-xl shadow-lg shadow-indigo-500/30">
+                    JF
+                </div>
+                <span class="text-2xl font-extrabold bg-gradient-to-r from-indigo-600 to-emerald-500 bg-clip-text text-transparent">
+                    JamikiFund
+                </span>
+            </div>
+
+            <nav class="hidden md:flex items-center space-x-8 font-medium text-sm">
+                <a href="#about" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition">О платформе</a>
+                <a href="#features" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition">Возможности</a>
+                <a href="#tech" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition">Технологии</a>
+                <a href="#projects" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition">Проекты</a>
+                <a href="#download" class="hover:text-indigo-600 dark:hover:text-indigo-400 transition">Мобильное приложение</a>
+            </nav>
+
+            <div class="flex items-center space-x-4">
+                <button id="theme-toggle" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition" aria-label="Переключить тему">
+                    <i class="fa-solid fa-moon dark:hidden"></i>
+                    <i class="fa-solid fa-sun hidden dark:block text-amber-400"></i>
+                </button>
+                <a href="#download" class="hidden sm:inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-lg shadow-indigo-600/30 transition transform hover:-translate-y-0.5">
+                    <i class="fa-solid fa-download mr-2"></i> Скачать приложение
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="relative hero-gradient py-20 lg:py-32 overflow-hidden">
+        <div class="absolute inset-0 opacity-30 dark:opacity-20 pointer-events-none">
+            <div class="absolute top-10 left-10 w-72 h-72 bg-indigo-500 rounded-full mix-blend-multiply filter blur-3xl animate-pulse"></div>
+            <div class="absolute bottom-10 right-10 w-72 h-72 bg-emerald-500 rounded-full mix-blend-multiply filter blur-3xl animate-pulse" style="animation-delay: 2s;"></div>
+        </div>
+
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <div class="grid lg:grid-cols-12 gap-12 items-center">
+                <div class="lg:col-span-7 space-y-6 text-center lg:text-left">
+                    <div class="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 text-xs font-semibold uppercase tracking-wider">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                        <span>Краудфандинг нового поколения</span>
+                    </div>
+
+                    <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight">
+                        Воплощайте идеи в реальность с <span class="bg-gradient-to-r from-indigo-600 to-emerald-500 bg-clip-text text-transparent">JamikiFund</span>
+                    </h1>
+
+                    <p class="text-lg sm:text-xl text-slate-600 dark:text-slate-300 max-w-2xl mx-auto lg:mx-0">
+                        Современная экосистема краудфандинга: удобный сбор средств, безопасные транзакции, модерация проектов, реалтайм чаты и мобильное приложение на Flutter.
+                    </p>
+
+                    <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start space-y-4 sm:space-y-0 sm:space-x-4 pt-4">
+                        <a href="#download" class="w-full sm:w-auto px-8 py-4 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white font-bold shadow-xl shadow-indigo-600/30 transition transform hover:-translate-y-1 text-center">
+                            <i class="fa-brands fa-google-play mr-2"></i> Скачать для Android
+                        </a>
+                        <a href="#projects" class="w-full sm:w-auto px-8 py-4 rounded-xl glass-card hover:bg-slate-100 dark:hover:bg-slate-800 font-bold transition text-center">
+                            <i class="fa-solid fa-compass mr-2 text-indigo-600"></i> Смотреть проекты
+                        </a>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-6 pt-8 border-t border-slate-200 dark:border-slate-800 text-center lg:text-left">
+                        <div>
+                            <div class="text-3xl font-extrabold text-indigo-600 dark:text-indigo-400">100%</div>
+                            <div class="text-sm text-slate-500 dark:text-slate-400 mt-1">Прозрачность сборов</div>
+                        </div>
+                        <div>
+                            <div class="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400">FastAPI</div>
+                            <div class="text-sm text-slate-500 dark:text-slate-400 mt-1">Молниеносный бэкенд</div>
+                        </div>
+                        <div>
+                            <div class="text-3xl font-extrabold text-indigo-600 dark:text-indigo-400">Flutter</div>
+                            <div class="text-sm text-slate-500 dark:text-slate-400 mt-1">Кроссплатформенность</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-5 flex justify-center">
+                    <div class="relative w-full max-w-sm">
+                        <div class="absolute -inset-1 rounded-3xl bg-gradient-to-r from-indigo-600 to-emerald-500 opacity-30 blur-2xl"></div>
+                        <div class="glass-card relative rounded-3xl p-6 shadow-2xl space-y-6">
+                            <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+                                <div class="flex items-center space-x-3">
+                                    <div class="w-12 h-12 rounded-xl bg-indigo-100 dark:bg-indigo-900/50 flex items-center justify-center text-indigo-600 dark:text-indigo-400 text-xl font-bold">
+                                        <i class="fa-solid fa-rocket"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-bold text-base">Статус системы</h3>
+                                        <p class="text-xs text-emerald-500 font-medium flex items-center mt-0.5">
+                                            <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block mr-1.5 animate-pulse"></span>
+                                            Все сервисы активны (99.9%)
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="space-y-4">
+                                <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/50">
+                                    <div class="flex justify-between text-sm font-semibold mb-2">
+                                        <span>Собрано на проекты</span>
+                                        <span class="text-emerald-600 dark:text-emerald-400">85% цели</span>
+                                    </div>
+                                    <div class="w-full bg-slate-200 dark:bg-slate-700 h-2.5 rounded-full overflow-hidden">
+                                        <div class="bg-gradient-to-r from-indigo-600 to-emerald-500 h-full rounded-full" style="width: 85%"></div>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-3 text-xs">
+                                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/50">
+                                        <span class="text-slate-500 block">База данных</span>
+                                        <span class="font-bold text-slate-700 dark:text-slate-200 mt-1 block"><i class="fa-solid fa-database text-indigo-500 mr-1"></i> PostgreSQL</span>
+                                    </div>
+                                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/50">
+                                        <span class="text-slate-500 block">Кэширование</span>
+                                        <span class="font-bold text-slate-700 dark:text-slate-200 mt-1 block"><i class="fa-solid fa-bolt text-amber-500 mr-1"></i> Redis</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="pt-2 text-center text-xs text-slate-500">
+                                Защищено JWT авторизацией и SSL шифрованием
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- About Section -->
+    <section id="about" class="py-20 bg-white dark:bg-slate-900/50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center max-w-3xl mx-auto space-y-4 mb-16">
+                <h2 class="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-widest">О платформе JamikiFund</h2>
+                <h3 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Создана для амбициозных идей и социальных инициатив</h3>
+                <p class="text-slate-600 dark:text-slate-300 text-lg">
+                    JamikiFund объединяет авторов инновационных проектов и щедрых меценатов. Мы обеспечиваем максимальную надежность, скорость обработки запросов и прозрачность каждого доната.
+                </p>
+            </div>
+
+            <div class="grid md:grid-cols-3 gap-8">
+                <div class="glass-card rounded-2xl p-8 shadow-sm hover:shadow-xl transition duration-300 space-y-4">
+                    <div class="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-2xl font-bold">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </div>
+                    <h4 class="text-xl font-bold">Надежность и безопасность</h4>
+                    <p class="text-slate-600 dark:text-slate-300 leading-relaxed">
+                        Строгая модерация проектов, хеширование паролей bcrypt, JWT-токены и защита эндпоинтов гарантируют безопасность пользователей и их данных.
+                    </p>
+                </div>
+
+                <div class="glass-card rounded-2xl p-8 shadow-sm hover:shadow-xl transition duration-300 space-y-4">
+                    <div class="w-14 h-14 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-2xl font-bold">
+                        <i class="fa-solid fa-bolt-lightning"></i>
+                    </div>
+                    <h4 class="text-xl font-bold">Высокая скорость (FastAPI + Redis)</h4>
+                    <p class="text-slate-600 dark:text-slate-300 leading-relaxed">
+                        Асинхронный бэкенд на FastAPI и кэширование данных в Redis обеспечивают мгновенный отклик приложения и поддержку высоких нагрузок.
+                    </p>
+                </div>
+
+                <div class="glass-card rounded-2xl p-8 shadow-sm hover:shadow-xl transition duration-300 space-y-4">
+                    <div class="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-2xl font-bold">
+                        <i class="fa-solid fa-mobile-screen-button"></i>
+                    </div>
+                    <h4 class="text-xl font-bold">Мобильное приложение Flutter</h4>
+                    <p class="text-slate-600 dark:text-slate-300 leading-relaxed">
+                        Красивый и отзывчивый интерфейс под Android и iOS с поддержкой темной темы, локального кэширования и видеоплеера.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features" class="py-20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center max-w-3xl mx-auto space-y-4 mb-16">
+                <h2 class="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-widest">Функциональные возможности</h2>
+                <h3 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Всё необходимое для успешного сбора средств</h3>
+            </div>
+
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="glass-card rounded-2xl p-6 space-y-3">
+                    <div class="text-indigo-600 dark:text-indigo-400 text-xl"><i class="fa-solid fa-circle-check"></i></div>
+                    <h5 class="font-bold text-lg">Модерация проектов</h5>
+                    <p class="text-sm text-slate-600 dark:text-slate-400">Проверка каждого проекта администратором перед публичной публикацией.</p>
+                </div>
+
+                <div class="glass-card rounded-2xl p-6 space-y-3">
+                    <div class="text-emerald-600 dark:text-emerald-400 text-xl"><i class="fa-solid fa-comments"></i></div>
+                    <h5 class="font-bold text-lg">Комментарии и лайки</h5>
+                    <p class="text-sm text-slate-600 dark:text-slate-400">Активное обсуждение инициатив, поддержка авторов и система лайков.</p>
+                </div>
+
+                <div class="glass-card rounded-2xl p-6 space-y-3">
+                    <div class="text-indigo-600 dark:text-indigo-400 text-xl"><i class="fa-solid fa-hand-holding-dollar"></i></div>
+                    <h5 class="font-bold text-lg">Донаты и цели</h5>
+                    <p class="text-sm text-slate-600 dark:text-slate-400">Фиксация финансовой поддержки с моментальным обновлением шкалы сбора.</p>
+                </div>
+
+                <div class="glass-card rounded-2xl p-6 space-y-3">
+                    <div class="text-emerald-600 dark:text-emerald-400 text-xl"><i class="fa-solid fa-gauge-high"></i></div>
+                    <h5 class="font-bold text-lg">Админ-панель</h5>
+                    <p class="text-sm text-slate-600 dark:text-slate-400">Удобный веб-интерфейс на Jinja2 для управления платформой и проектами.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Tech Stack Section -->
+    <section id="tech" class="py-20 bg-white dark:bg-slate-900/50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center max-w-3xl mx-auto space-y-4 mb-16">
+                <h2 class="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-widest">Технологический стек</h2>
+                <h3 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Современные технологии для надежной работы</h3>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-8">
+                <!-- Backend Stack -->
+                <div class="glass-card rounded-3xl p-8 space-y-6">
+                    <div class="flex items-center space-x-4">
+                        <div class="w-12 h-12 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xl font-bold">
+                            <i class="fa-solid fa-server"></i>
+                        </div>
+                        <div>
+                            <h4 class="text-2xl font-bold">Backend (FastAPI)</h4>
+                            <p class="text-sm text-slate-500">Высокопроизводительный Python API</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/50">
+                            <span class="text-xs text-slate-400 block font-semibold">Фреймворк</span>
+                            <span class="font-bold text-sm mt-1 block">FastAPI 0.95.2</span>
+                        </div>
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/50">
+                            <span class="text-xs text-slate-400 block font-semibold">Язык</span>
+                            <span class="font-bold text-sm mt-1 block">Python 3.11</span>
+                        </div>
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/50">
+                            <span class="text-xs text-slate-400 block font-semibold">База данных</span>
+                            <span class="font-bold text-sm mt-1 block">PostgreSQL + Alembic</span>
+                        </div>
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/50">
+                            <span class="text-xs text-slate-400 block font-semibold">Кэширование</span>
+                            <span class="font-bold text-sm mt-1 block">Redis 5.0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Frontend Stack -->
+                <div class="glass-card rounded-3xl p-8 space-y-6">
+                    <div class="flex items-center space-x-4">
+                        <div class="w-12 h-12 rounded-xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xl font-bold">
+                            <i class="fa-solid fa-mobile-screen"></i>
+                        </div>
+                        <div>
+                            <h4 class="text-2xl font-bold">Frontend (Flutter)</h4>
+                            <p class="text-sm text-slate-500">Кроссплатформенное моб. приложение</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/50">
+                            <span class="text-xs text-slate-400 block font-semibold">Фреймворк</span>
+                            <span class="font-bold text-sm mt-1 block">Flutter SDK ^3.5.0</span>
+                        </div>
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/50">
+                            <span class="text-xs text-slate-400 block font-semibold">State Management</span>
+                            <span class="font-bold text-sm mt-1 block">Provider 6.1</span>
+                        </div>
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/50">
+                            <span class="text-xs text-slate-400 block font-semibold">HTTP Клиент</span>
+                            <span class="font-bold text-sm mt-1 block">Dio 5.4</span>
+                        </div>
+                        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/50">
+                            <span class="text-xs text-slate-400 block font-semibold">Хранилище</span>
+                            <span class="font-bold text-sm mt-1 block">SQLite + SecureStorage</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Projects Demo Section -->
+    <section id="projects" class="py-20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center max-w-3xl mx-auto space-y-4 mb-16">
+                <h2 class="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-widest">Каталог инициатив</h2>
+                <h3 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Популярные проекты на платформе</h3>
+            </div>
+
+            <div class="grid md:grid-cols-3 gap-8">
+                <!-- Project 1 -->
+                <div class="glass-card rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition duration-300 flex flex-col">
+                    <div class="h-48 bg-gradient-to-tr from-indigo-500 to-purple-600 relative p-6 flex items-end">
+                        <span class="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-white text-xs font-bold">Технологии</span>
+                    </div>
+                    <div class="p-6 flex-1 flex flex-col justify-between space-y-6">
+                        <div class="space-y-3">
+                            <h4 class="text-xl font-bold">Образовательная платформа для детей</h4>
+                            <p class="text-sm text-slate-600 dark:text-slate-400">Интерактивные курсы программирования и логики для школьников регионов.</p>
+                        </div>
+                        <div class="space-y-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+                            <div class="flex justify-between text-sm font-semibold">
+                                <span>Собрано: 12,500,000 UZS</span>
+                                <span class="text-indigo-600 dark:text-indigo-400">75%</span>
+                            </div>
+                            <div class="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
+                                <div class="bg-indigo-600 h-full rounded-full" style="width: 75%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Project 2 -->
+                <div class="glass-card rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition duration-300 flex flex-col">
+                    <div class="h-48 bg-gradient-to-tr from-emerald-500 to-teal-600 relative p-6 flex items-end">
+                        <span class="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-white text-xs font-bold">Экология</span>
+                    </div>
+                    <div class="p-6 flex-1 flex flex-col justify-between space-y-6">
+                        <div class="space-y-3">
+                            <h4 class="text-xl font-bold">Зеленый город: посадка деревьев</h4>
+                            <p class="text-sm text-slate-600 dark:text-slate-400">Масштабная инициатива по озеленению городских парков и аллей.</p>
+                        </div>
+                        <div class="space-y-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+                            <div class="flex justify-between text-sm font-semibold">
+                                <span>Собрано: 8,200,000 UZS</span>
+                                <span class="text-emerald-600 dark:text-emerald-400">92%</span>
+                            </div>
+                            <div class="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
+                                <div class="bg-emerald-600 h-full rounded-full" style="width: 92%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Project 3 -->
+                <div class="glass-card rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition duration-300 flex flex-col">
+                    <div class="h-48 bg-gradient-to-tr from-blue-500 to-indigo-600 relative p-6 flex items-end">
+                        <span class="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-white text-xs font-bold">Социальное</span>
+                    </div>
+                    <div class="p-6 flex-1 flex flex-col justify-between space-y-6">
+                        <div class="space-y-3">
+                            <h4 class="text-xl font-bold">Помощь приютам для животных</h4>
+                            <p class="text-sm text-slate-600 dark:text-slate-400">Закупка кормов, медикаментов и утепление вольеров к зимнему сезону.</p>
+                        </div>
+                        <div class="space-y-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+                            <div class="flex justify-between text-sm font-semibold">
+                                <span>Собрано: 15,000,000 UZS</span>
+                                <span class="text-blue-600 dark:text-blue-400">100%</span>
+                            </div>
+                            <div class="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
+                                <div class="bg-blue-600 h-full rounded-full" style="width: 100%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Download Section -->
+    <section id="download" class="py-20 bg-gradient-to-tr from-indigo-900 to-slate-900 text-white relative overflow-hidden">
+        <div class="absolute inset-0 opacity-10 bg-[radial-gradient(#6366f1_1px,transparent_1px)] [background-size:16px_16px]"></div>
+
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <div class="grid lg:grid-cols-12 gap-12 items-center">
+                <div class="lg:col-span-7 space-y-6">
+                    <span class="px-3.5 py-1.5 rounded-full bg-indigo-800/60 border border-indigo-700 text-indigo-300 text-xs font-semibold uppercase tracking-wider">
+                        Мобильный клиент
+                    </span>
+                    <h2 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+                        Скачайте приложение JamikiFund
+                    </h2>
+                    <p class="text-slate-300 text-lg max-w-xl">
+                        Управляйте своими проектами, следите за сборами в реальном времени, поддерживайте авторов и комментируйте прямо с вашего смартфона на Android.
+                    </p>
+                    <div class="flex flex-wrap gap-4 pt-4">
+                        <a href="jamiki_fund.apk" class="px-8 py-4 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold shadow-xl shadow-emerald-500/20 transition transform hover:-translate-y-1 inline-flex items-center">
+                            <i class="fa-brands fa-android text-2xl mr-3"></i>
+                            <div class="text-left">
+                                <div class="text-xs uppercase font-medium text-emerald-100">Скачать APK</div>
+                                <div class="text-base font-bold">JamikiFund v1.0</div>
+                            </div>
+                        </a>
+                        <a href="https://github.com" target="_blank" class="px-8 py-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold transition inline-flex items-center">
+                            <i class="fa-brands fa-github text-2xl mr-3"></i>
+                            <div class="text-left">
+                                <div class="text-xs uppercase font-medium text-slate-400">Исходный код</div>
+                                <div class="text-base font-bold">GitHub Repository</div>
+                            </div>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-5 flex justify-center">
+                    <div class="glass-card bg-slate-800/80 border-slate-700 p-8 rounded-3xl shadow-2xl space-y-6 w-full max-w-sm">
+                        <div class="text-center space-y-2">
+                            <div class="w-16 h-16 bg-indigo-600 rounded-2xl mx-auto flex items-center justify-center text-3xl font-bold shadow-lg shadow-indigo-600/30">
+                                <i class="fa-solid fa-mobile-screen"></i>
+                            </div>
+                            <h3 class="text-xl font-bold">Быстрый старт разработки</h3>
+                            <p class="text-xs text-slate-400">Для разработчиков и контрибьюторов</p>
+                        </div>
+
+                        <div class="space-y-3 font-mono text-xs bg-slate-900/80 p-4 rounded-xl border border-slate-700 text-indigo-300">
+                            <div>$ cd backend && uvicorn main:app --reload</div>
+                            <div>$ cd jamiki_fund && flutter run</div>
+                        </div>
+
+                        <div class="text-center text-xs text-slate-400">
+                            Подробная документация в файле <code class="text-indigo-400">README.md</code>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-slate-900 text-slate-400 py-12 border-t border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between space-y-4 sm:space-y-0">
+            <div class="flex items-center space-x-3">
+                <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold text-sm">
+                    JF
+                </div>
+                <span class="text-lg font-bold text-white">JamikiFund</span>
+            </div>
+
+            <div class="text-sm text-center sm:text-right">
+                &copy; 2026 JamikiFund. Все права защищены. Разработано с FastAPI & Flutter.
+            </div>
+        </div>
+    </footer>
+
+    <!-- Theme Toggle Script -->
+    <script>
+        const themeToggleBtn = document.getElementById('theme-toggle');
+        const userTheme = localStorage.getItem('theme');
+        const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+        if (userTheme === 'dark' || (!userTheme && systemTheme)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+
+        themeToggleBtn.addEventListener('click', () => {
+            if (document.documentElement.classList.contains('dark')) {
+                document.documentElement.classList.remove('dark');
+                localStorage.setItem('theme', 'light');
+            } else {
+                document.documentElement.classList.add('dark');
+                localStorage.setItem('theme', 'dark');
+            }
+        });
+    </script>
+</body>
+</html>
