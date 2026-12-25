@@ -56,6 +56,27 @@
             backdrop-filter: blur(12px);
             border: 1px solid rgba(51, 65, 85, 0.8);
         }
+
+        /* Эффекты из Open UI */
+        .btn-hover-effect {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-hover-effect:hover {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.4);
+        }
+
+        .progress-animate {
+            transition: width 2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .project-card-hover {
+            transition: all 0.4s ease;
+        }
+        .project-card-hover:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
     </style>
 </head>
 <body class="font-sans bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 antialiased transition-colors duration-300">
@@ -116,10 +137,10 @@
                     </p>
 
                     <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start space-y-4 sm:space-y-0 sm:space-x-4 pt-4">
-                        <a href="#download" class="w-full sm:w-auto px-8 py-4 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white font-bold shadow-xl shadow-indigo-600/30 transition transform hover:-translate-y-1 text-center">
+                        <a href="#download" class="w-full sm:w-auto px-8 py-4 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white font-bold shadow-xl shadow-indigo-600/30 transition transform hover:-translate-y-1 text-center btn-hover-effect">
                             <i class="fa-brands fa-google-play mr-2"></i> Скачать для Android
                         </a>
-                        <a href="#projects" class="w-full sm:w-auto px-8 py-4 rounded-xl glass-card hover:bg-slate-100 dark:hover:bg-slate-800 font-bold transition text-center">
+                        <a href="#projects" class="w-full sm:w-auto px-8 py-4 rounded-xl glass-card hover:bg-slate-100 dark:hover:bg-slate-800 font-bold transition text-center btn-hover-effect">
                             <i class="fa-solid fa-compass mr-2 text-indigo-600"></i> Смотреть проекты
                         </a>
                     </div>
@@ -166,7 +187,7 @@
                                         <span class="text-emerald-600 dark:text-emerald-400">85% цели</span>
                                     </div>
                                     <div class="w-full bg-slate-200 dark:bg-slate-700 h-2.5 rounded-full overflow-hidden">
-                                        <div class="bg-gradient-to-r from-indigo-600 to-emerald-500 h-full rounded-full" style="width: 85%"></div>
+                                        <div class="bg-gradient-to-r from-indigo-600 to-emerald-500 h-full rounded-full progress-animate" style="width: 0%" data-target="85%"></div>
                                     </div>
                                 </div>
 
@@ -359,7 +380,7 @@
 
             <div class="grid md:grid-cols-3 gap-8">
                 <!-- Project 1 -->
-                <div class="glass-card rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition duration-300 flex flex-col">
+                <div class="glass-card rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition duration-300 flex flex-col project-card-hover">
                     <div class="h-48 bg-gradient-to-tr from-indigo-500 to-purple-600 relative p-6 flex items-end">
                         <span class="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-white text-xs font-bold">Технологии</span>
                     </div>
@@ -374,14 +395,14 @@
                                 <span class="text-indigo-600 dark:text-indigo-400">75%</span>
                             </div>
                             <div class="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
-                                <div class="bg-indigo-600 h-full rounded-full" style="width: 75%"></div>
+                                <div class="bg-indigo-600 h-full rounded-full progress-animate" style="width: 0%" data-target="75%"></div>
                             </div>
                         </div>
                     </div>
                 </div>
 
                 <!-- Project 2 -->
-                <div class="glass-card rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition duration-300 flex flex-col">
+                <div class="glass-card rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition duration-300 flex flex-col project-card-hover">
                     <div class="h-48 bg-gradient-to-tr from-emerald-500 to-teal-600 relative p-6 flex items-end">
                         <span class="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-white text-xs font-bold">Экология</span>
                     </div>
@@ -396,14 +417,14 @@
                                 <span class="text-emerald-600 dark:text-emerald-400">92%</span>
                             </div>
                             <div class="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
-                                <div class="bg-emerald-600 h-full rounded-full" style="width: 92%"></div>
+                                <div class="bg-emerald-600 h-full rounded-full progress-animate" style="width: 0%" data-target="92%"></div>
                             </div>
                         </div>
                     </div>
                 </div>
 
                 <!-- Project 3 -->
-                <div class="glass-card rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition duration-300 flex flex-col">
+                <div class="glass-card rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition duration-300 flex flex-col project-card-hover">
                     <div class="h-48 bg-gradient-to-tr from-blue-500 to-indigo-600 relative p-6 flex items-end">
                         <span class="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-white text-xs font-bold">Социальное</span>
                     </div>
@@ -418,7 +439,7 @@
                                 <span class="text-blue-600 dark:text-blue-400">100%</span>
                             </div>
                             <div class="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
-                                <div class="bg-blue-600 h-full rounded-full" style="width: 100%"></div>
+                                <div class="bg-blue-600 h-full rounded-full progress-animate" style="width: 0%" data-target="100%"></div>
                             </div>
                         </div>
                     </div>
@@ -468,7 +489,7 @@
                                 <i class="fa-solid fa-mobile-screen"></i>
                             </div>
                             <h3 class="text-xl font-bold">Быстрый старт разработки</h3>
-                            <p class="text-xs text-slate-400">Для разработчиков и контрибьюторов</p>
+                            <p class="text-xs text-slate-400">JamikiFund: Обновлено 25 декабря 2026</p>
                         </div>
 
                         <div class="space-y-3 font-mono text-xs bg-slate-900/80 p-4 rounded-xl border border-slate-700 text-indigo-300">
@@ -521,6 +542,19 @@
                 document.documentElement.classList.add('dark');
                 localStorage.setItem('theme', 'dark');
             }
+        });
+    </script>
+
+    <!-- Open UI: Progress bar animation on load -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const progressBars = document.querySelectorAll('.progress-animate');
+            setTimeout(() => {
+                progressBars.forEach(bar => {
+                    const targetWidth = bar.getAttribute('data-target');
+                    bar.style.width = targetWidth;
+                });
+            }, 500);
         });
     </script>
 </body>
