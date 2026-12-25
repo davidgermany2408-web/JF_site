@@ -191,9 +191,17 @@ async def startup_event():
             logger.info("Sentry monitoring disabled (set SENTRY_ENABLED=true and SENTRY_DSN to enable)")
 
 
+from fastapi.responses import FileResponse
+import os
+
+STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
+
 @app.get("/")
 async def root():
-    """Root endpoint"""
+    """Root endpoint - landing page"""
+    index_path = os.path.join(STATIC_DIR, "index.html")
+    if os.path.exists(index_path):
+        return FileResponse(index_path)
     return {"message": "JamikiFund API", "version": "1.0.0"}
 
 
